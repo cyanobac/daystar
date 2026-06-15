@@ -81,13 +81,25 @@ python -m daystar.assembler.apple --dry-run --verbose 2026-02-10 2026-02-13
 # Stage 2: import assembled JSON into the DB (per source)
 python -m daystar.importer.oura --force 2026-02-14
 python -m daystar.importer.apple --force 2026-02-14
+
+# Tests (run from backend/, venv active)
+pytest                 # fast offline unit tests (default; DB tests deselected)
+pytest -m db           # DB integration tests (auto-skip if daystar_test absent)
 ```
 
 Dependencies and console-script entry points (`daystar-assemble-oura`,
 `daystar-assemble-apple`, `daystar-import-oura`, `daystar-import-apple`,
 `daystar-apply-schema`) are declared in `backend/pyproject.toml`; `requirements.txt`
-is a legacy pinned freeze. There is currently **no test suite, linter, or
-formatter** configured.
+is a legacy pinned freeze. No linter or formatter is configured yet.
+
+**Tests** (pytest, config in `backend/pyproject.toml`) live in `backend/tests/`
+mirroring the package layout. Offline unit tests run by default; DB tests are
+marked `@pytest.mark.db` and run against a separate **`daystar_test`** database
+(provision: `CREATE DATABASE daystar_test` + grant the daystar user; the
+`db_cursor` fixture applies `schema.sql` and rolls back each test, and skips if
+the DB is unreachable). `tests/conftest.py` forces `MARIADB_DATABASE=daystar_test`
+so tests can never touch the dev DB. CI (`.github/workflows/ci.yml`) runs the
+unit job and a DB job with a MariaDB service.
 
 ## Conventions & gotchas
 

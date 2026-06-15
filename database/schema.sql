@@ -1,9 +1,9 @@
 -- schema.sql
 --
--- SQL script to create the 'daystar_dev' database and tables
-
-CREATE DATABASE IF NOT EXISTS daystar_dev;
-USE daystar_dev;
+-- Table definitions for the daystar database. Database-agnostic: tables are
+-- created in whatever database the connection selects (daystar.core.database
+-- connects to settings.MARIADB_DATABASE). The database itself is provisioned
+-- out of band — docker compose for dev, the service container for CI tests.
 
 CREATE TABLE IF NOT EXISTS sleeps (
     id INT AUTO_INCREMENT PRIMARY KEY,

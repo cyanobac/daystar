@@ -16,6 +16,8 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "responses>=0.25",
 ]
 
 [project.scripts]
@@ -28,3 +30,11 @@ daystar-apply-schema = "daystar.tools.apply_schema:main"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["daystar*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Fast, offline unit tests by default; DB tests are opt-in via `pytest -m db`.
+addopts = "-ra --import-mode=importlib -m 'not db'"
+markers = [
+    "db: requires a MariaDB test database (opt-in; see tests/conftest.py)",
+]
