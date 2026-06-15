@@ -3,8 +3,37 @@
 """Shared CLI helpers for day-based pipeline entry points."""
 
 import os
+import sys
 from datetime import date, datetime
 from typing import Sequence, Tuple
+
+
+_PIPELINE_FLAGS = {
+    "--force": "force",
+    "-f": "force",
+    "--summary": "summary",
+    "--dry-run": "dry_run",
+    "--verbose": "verbose",
+}
+
+
+def parse_pipeline_flags(argv: Sequence[str]) -> Tuple[dict, list]:
+    """Parse leading pipeline flags, returning (flags, remaining positional args).
+
+    Recognizes --force/-f, --summary, --dry-run, --verbose. Stops at the first
+    non-flag argument. Exits with an error on an unknown leading flag. Callers
+    should handle --help before calling this.
+    """
+    flags = {"force": False, "summary": False, "dry_run": False, "verbose": False}
+    args = list(argv)
+    while args and args[0].startswith("-"):
+        name = _PIPELINE_FLAGS.get(args[0])
+        if name is None:
+            print(f"Unknown flag: {args[0]}", file=sys.stderr)
+            raise SystemExit(1)
+        flags[name] = True
+        args = args[1:]
+    return flags, args
 
 
 def parse_day_range_args(argv: Sequence[str], module_name: str) -> Tuple[datetime.date, datetime.date]:

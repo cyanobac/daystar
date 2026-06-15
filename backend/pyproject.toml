@@ -19,8 +19,10 @@ dev = [
 ]
 
 [project.scripts]
-daystar-assemble = "daystar.assembler.main:main"
-daystar-import = "daystar.importer.main:main"
+daystar-assemble-oura = "daystar.assembler.oura:main"
+daystar-assemble-apple = "daystar.assembler.apple:main"
+daystar-import-oura = "daystar.importer.oura:main"
+daystar-import-apple = "daystar.importer.apple:main"
 daystar-apply-schema = "daystar.tools.apply_schema:main"
 
 [tool.setuptools.packages.find]

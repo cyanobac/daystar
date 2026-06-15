@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
 """
 importer/import_metrics.py
+
+Per-source daily-metrics importers:
+  - import_oura_metrics  -> oura_metrics
+  - import_apple_metrics -> apple_metrics (+ daily_hr_samples)
+
+derived_metrics (the z/mean7/std7 cross-source second pass) is populated by a
+later step and is not written here.
 """
 import logging
 
@@ -32,50 +39,41 @@ def _upsert_row(cursor, table, row):
     cursor.execute(sql, tuple(row.values()))
 
 
-def import_daily_metrics(cursor, day, payload, do_delete=False):
-    """
-    Import per-source daily metrics for one circadian day.
-
-    Writes:
-      - oura_metrics      (Oura stress, readiness, nightly sleep aggregates)
-      - apple_metrics     (Apple physiology + daily HR aggregates)
-      - daily_hr_samples  (raw Apple HR samples)
-
-    derived_metrics (the z/mean7/std7 cross-source second pass) is populated
-    by a later step and is not written here.
-
-    Returns the number of metrics rows upserted (0-2).
-    """
-
-    logger.debug("daily metrics for %s", day)
-
-    oura_row = build_oura_metrics_row(day, payload)
-    apple_row = build_apple_metrics_row(day, payload)
+def import_oura_metrics(cursor, day, payload, do_delete=False):
+    """Upsert the oura_metrics row (stress, readiness, nightly sleep aggregates)."""
+    row = build_oura_metrics_row(day, payload)
 
     if do_delete:
-        logger.debug("deleting existing metrics rows for %s", day)
+        logger.debug("deleting existing oura_metrics row for %s", day)
         cursor.execute("DELETE FROM oura_metrics WHERE day = ?", (day,))
+
+    if not _has_values(row):
+        logger.debug("no oura metrics for %s, skipping", day)
+        return 0
+
+    _upsert_row(cursor, "oura_metrics", row)
+    logger.debug("upserted oura_metrics row for %s", day)
+    return 1
+
+
+def import_apple_metrics(cursor, day, payload, do_delete=False):
+    """Upsert the apple_metrics row plus raw Apple HR samples."""
+    row = build_apple_metrics_row(day, payload)
+    samples = extract_daily_hr_samples(payload, day)
+
+    if do_delete:
+        logger.debug("deleting existing apple_metrics + daily_hr rows for %s", day)
         cursor.execute("DELETE FROM apple_metrics WHERE day = ?", (day,))
         cursor.execute("DELETE FROM daily_hr_samples WHERE day = ?", (day,))
 
     wrote = 0
-
-    if _has_values(oura_row):
-        _upsert_row(cursor, "oura_metrics", oura_row)
-        logger.debug("upserted oura_metrics row for %s", day)
-        wrote += 1
-    else:
-        logger.debug("no oura metrics for %s, skipping", day)
-
-    if _has_values(apple_row):
-        _upsert_row(cursor, "apple_metrics", apple_row)
+    if _has_values(row):
+        _upsert_row(cursor, "apple_metrics", row)
         logger.debug("upserted apple_metrics row for %s", day)
         wrote += 1
     else:
         logger.debug("no apple metrics for %s, skipping", day)
 
-    # Insert raw HR samples
-    samples = extract_daily_hr_samples(payload, day)
     if samples:
         logger.debug("inserting %d daily HR samples for %s", len(samples), day)
         cursor.executemany(

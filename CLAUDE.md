@@ -18,29 +18,37 @@ frontend yet.
 
 Data flows through two distinct stages, each a runnable module with its own CLI:
 
-1. **Assembler** (`daystar/assembler/`) — fetches from sources and writes one
-   normalized JSON file per day to `backend/assemblies/day_YYYY-MM-DD.json`.
-   - `main.py` orchestrates: bulk-fetches all sources, then builds a unified
-     per-day payload (`sleep`, `sessions`, `workouts`, `metrics`, `readiness`,
-     `context`, `daily_hr`).
-   - `fetch_oura.py` → sleep, sessions, daily metrics, readiness via `oura_client.py`.
-   - `fetch_apple.py` → workouts and daily HR from local Apple export JSON
-     (default dir `backend/workouts/`, gitignored).
+The **Oura and Apple pipelines are fully decoupled** — each source has its own
+assemble and import entry point, writing to its own `backend/assemblies/<source>/`
+directory. Run Oura daily (cheap API) and Apple every few days (manual export).
+
+1. **Assembler** (`daystar/assembler/`) — fetches from a source and writes one
+   normalized JSON file per day to `backend/assemblies/<source>/day_YYYY-MM-DD.json`.
+   - `oura.py` (`assemble_oura`) → payload `sleep`, `sessions`, `metrics`, `readiness`
+     via `fetch_oura.py` + `oura_client.py`.
+   - `apple.py` (`assemble_apple`) → payload `workouts`, `context`, `daily_hr` from
+     local Apple export JSON (default dir `backend/workouts/`, gitignored) via
+     `fetch_apple.py`.
+   - `runner.py` → shared CLI scaffolding (flags, summary, dry-run, `write_payloads`).
    - `common.py` → timestamp/array normalization (`to_naive_local`,
-     `normalize_timeseries_array`, `serialize_for_json`).
+     `normalize_timeseries_array`, `normalize_daily_hr_block`, `serialize_for_json`).
 
-2. **Importer** (`daystar/importer/`) — reads the assembled JSON files and upserts
-   into MariaDB. `main.py` loops over a date range and calls per-table importers
-   (`import_sleeps`, `import_sessions`, `import_workouts`, `import_metrics`).
-   `--force` deletes existing rows before re-inserting.
+2. **Importer** (`daystar/importer/`) — reads a source's assembled JSON files and
+   upserts into MariaDB. `runner.py` loops over a date range; each source's entry
+   point supplies its per-table importers:
+   - `oura.py` → `import_sleeps`, `import_sessions`, `import_oura_metrics`.
+   - `apple.py` → `import_workouts`, `import_apple_metrics` (+ `daily_hr_samples`).
+   - `--force` deletes existing rows before re-inserting.
 
-Both CLIs share the same argument shape via `core/cli_helpers.py`:
-`[--force] [--summary] [--dry-run] [--verbose] [START [END [PATH]]]`.
-With no dates they default to today; one date means a single day; `END` is inclusive.
+All four CLIs share the same argument shape (`core/cli_helpers.py:parse_pipeline_flags`):
+`[--force] [--summary] [--dry-run] [--verbose] [START [END [PATH]]]` (Oura takes no
+PATH). With no dates they default to today; one date means a single day; `END` is
+inclusive.
 
 `daystar/core/` holds shared infrastructure: `database.py` (MariaDB connection +
-`db_query`/`db_insert`/`db_execute` helpers), `circadian.py`, `db_query_event_near.py`,
-and formatting/JSON utilities.
+`db_query`/`db_insert`/`db_execute` helpers), `circadian.py`, `paths.py`
+(`assemblies_dir`), `logging_setup.py`, `db_query_event_near.py` (dead, pending
+deletion), and formatting/JSON utilities.
 
 ## The circadian day (central design concept)
 
@@ -66,16 +74,18 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
 # Stage 1: fetch + assemble JSON (run from backend/, venv active)
-python -m daystar.assembler.main                      # today
-python -m daystar.assembler.main 2026-02-14           # single day
-python -m daystar.assembler.main --summary 2025-10-01 2025-10-31
-python -m daystar.assembler.main --dry-run --verbose 2026-02-10 2026-02-13
+python -m daystar.assembler.oura                       # Oura, today
+python -m daystar.assembler.oura --summary 2025-10-01 2025-10-31
+python -m daystar.assembler.apple 2026-02-14           # Apple, single day
+python -m daystar.assembler.apple --dry-run --verbose 2026-02-10 2026-02-13
 
-# Stage 2: import assembled JSON into the DB
-python -m daystar.importer.main --force 2026-02-14
+# Stage 2: import assembled JSON into the DB (per source)
+python -m daystar.importer.oura --force 2026-02-14
+python -m daystar.importer.apple --force 2026-02-14
 ```
 
-Dependencies and console-script entry points (`daystar-assemble`, `daystar-import`,
+Dependencies and console-script entry points (`daystar-assemble-oura`,
+`daystar-assemble-apple`, `daystar-import-oura`, `daystar-import-apple`,
 `daystar-apply-schema`) are declared in `backend/pyproject.toml`; `requirements.txt`
 is a legacy pinned freeze. There is currently **no test suite, linter, or
 formatter** configured.
