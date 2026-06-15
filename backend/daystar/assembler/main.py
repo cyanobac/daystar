@@ -400,7 +400,7 @@ def main():
         return
 
     # Write output files
-    out_dir = os.path.join(os.path.dirname(__file__), "..", "assemblies")
+    out_dir = os.path.join(os.path.dirname(__file__), "..", "..", "assemblies")
     out_dir = os.path.abspath(out_dir)
     
     write_payloads(day_payloads, out_dir, force=flags["force"])

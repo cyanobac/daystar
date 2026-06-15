@@ -30,7 +30,10 @@ def get_connection():
     conn = None
     try:
         conn = mariadb.connect(
-            host="localhost",
+            # Use 127.0.0.1, not "localhost": the MariaDB connector treats
+            # "localhost" as a request to use a unix socket (ignoring the port),
+            # but the DB is reachable only over TCP on the docker-mapped port.
+            host="127.0.0.1",
             port=settings.MARIADB_PORT,
             user=settings.MARIADB_USER,
             password=settings.MARIADB_PASSWORD,
