@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "daystar"
+version = "0.1.0"
+description = "Health and fitness data aggregator: fetches, normalizes, and stores Oura and Apple Health data."
+requires-python = ">=3.12"
+dependencies = [
+    "mariadb==1.1.14",
+    "python-dotenv==1.2.2",
+    "requests==2.34.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+daystar-assemble = "daystar.assembler.main:main"
+daystar-import = "daystar.importer.main:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["daystar*"]

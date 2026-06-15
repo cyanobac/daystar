@@ -6,14 +6,14 @@ import sys
 import json
 import os
 from datetime import datetime, timedelta
-from backend.core.database import get_connection
-from backend.core.cli_helpers import parse_zero_one_two_day_args
-from backend.importer.import_sleeps import import_sleeps
-from backend.importer.import_sessions import import_sessions
-from backend.importer.import_workouts import import_workouts
-from backend.importer.import_metrics import import_daily_metrics
+from daystar.core.database import get_connection
+from daystar.core.cli_helpers import parse_zero_one_two_day_args
+from daystar.importer.import_sleeps import import_sleeps
+from daystar.importer.import_sessions import import_sessions
+from daystar.importer.import_workouts import import_workouts
+from daystar.importer.import_metrics import import_daily_metrics
 
-from config import settings
+from daystar.config import settings
 DEBUG = settings.DEBUG
 
 def parse_day_from_payload(payload):

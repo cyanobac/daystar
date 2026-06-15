@@ -6,9 +6,9 @@ No SQL, no DB writes, no side effects.
 """
 
 from datetime import datetime
-from backend.core.circadian import find_circadian_day
+from daystar.core.circadian import find_circadian_day
 
-from config import settings
+from daystar.config import settings
 DEBUG = settings.DEBUG
 
 # ------------------------------------------------------------

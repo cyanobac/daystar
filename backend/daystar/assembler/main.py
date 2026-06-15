@@ -32,11 +32,11 @@ import json
 from datetime import datetime, timedelta
 from typing import Dict, List
 
-from assembler.common import serialize_for_json
-from core.cli_helpers import parse_day_pair, parse_zero_one_two_day_args
-from assembler.common import normalize_daily_hr_block
-from assembler.fetch_apple import fetch_workouts_auto, fetch_daily_hr
-from assembler.fetch_oura import (
+from daystar.assembler.common import serialize_for_json
+from daystar.core.cli_helpers import parse_day_pair, parse_zero_one_two_day_args
+from daystar.assembler.common import normalize_daily_hr_block
+from daystar.assembler.fetch_apple import fetch_workouts_auto, fetch_daily_hr
+from daystar.assembler.fetch_oura import (
     fetch_sleep, 
     fetch_sessions, 
     fetch_daily_metrics,

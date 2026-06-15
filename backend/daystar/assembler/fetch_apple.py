@@ -10,8 +10,8 @@ import json
 from datetime import date, timedelta
 from typing import Dict, List
 
-from assembler.common import to_naive_local, normalize_hr_array, normalize_daily_hr_block
-from core.circadian import find_circadian_day
+from daystar.assembler.common import to_naive_local, normalize_hr_array, normalize_daily_hr_block
+from daystar.core.circadian import find_circadian_day
 
 
 def is_day_export_envelope(item: Dict) -> bool:

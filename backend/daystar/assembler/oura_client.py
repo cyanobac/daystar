@@ -2,7 +2,7 @@
 # assembler/oura_client.py
 import requests
 from datetime import timedelta
-from config import settings
+from daystar.config import settings
 
 OURA_API_BASE = "https://api.ouraring.com"
 

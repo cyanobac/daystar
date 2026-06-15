@@ -10,7 +10,7 @@ the trade-off is worthwhile.
 """
 
 import mariadb
-from backend.config import settings
+from daystar.config import settings
 from contextlib import contextmanager
 
 # ============================================================================

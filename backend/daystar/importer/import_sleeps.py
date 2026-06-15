@@ -4,7 +4,7 @@ importer/import_sleeps.py
 """
 import json
 
-from config import settings
+from daystar.config import settings
 DEBUG = settings.DEBUG
 
 def import_sleeps(cursor, day, payload, do_delete=False):

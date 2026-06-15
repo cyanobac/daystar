@@ -9,9 +9,9 @@ from datetime import date, timedelta
 from statistics import mean
 from typing import Dict, List, Optional, Tuple
 
-from core.circadian import find_circadian_day
-from assembler.common import to_naive_local, normalize_timeseries_array
-from assembler.oura_client import fetch_oura_range
+from daystar.core.circadian import find_circadian_day
+from daystar.assembler.common import to_naive_local, normalize_timeseries_array
+from daystar.assembler.oura_client import fetch_oura_range
 
 
 def extract_numeric_items(series: Optional[Dict]) -> List[float]:
@@ -100,10 +100,12 @@ def fetch_sleep(
     if verbose:
         print(f"[fetch_sleep] Retrieved {len(records)} raw sleep records")
 
-    # Initialize results dict for each circadian day (+ 1 extra for crossover)
+    # Initialize results dict for each circadian day, plus one extra crossover
+    # day (end_day + 1) since sleep is keyed by wake time and the range guard
+    # below admits that day.
     results = {
         (start_day + timedelta(days=i)).isoformat(): []
-        for i in range((end_day - start_day).days + 1)
+        for i in range((end_day - start_day).days + 2)
     }
 
     for item in records:
@@ -179,8 +181,7 @@ def fetch_sleep(
             "motion": motion,
         })
 
-    return
-    # return results
+    return results
 
 
 def fetch_sessions(
@@ -223,10 +224,11 @@ def fetch_sessions(
     if verbose:
         print(f"[sessions] Retrieved {len(records)} raw session records")
 
-    # Initialize results dict for each circadian day (+ 1 extra for crossover)
+    # Initialize results dict for each circadian day, plus one extra crossover
+    # day (end_day + 1) since the range guard below admits that day.
     results = {
         (start_day + timedelta(days=i)).isoformat(): []
-        for i in range((end_day - start_day).days + 1)
+        for i in range((end_day - start_day).days + 2)
     }
 
     for item in records:

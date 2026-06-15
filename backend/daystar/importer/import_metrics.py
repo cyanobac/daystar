@@ -2,9 +2,9 @@
 """
 importer/import_metrics.py
 """
-from backend.importer.metrics_helpers import build_daily_metrics_row, extract_daily_hr_samples
+from daystar.importer.metrics_helpers import build_daily_metrics_row, extract_daily_hr_samples
 
-from config import settings
+from daystar.config import settings
 DEBUG = settings.DEBUG
 
 def import_daily_metrics(cursor, day, payload, do_delete=False):

@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Union
 from zoneinfo import ZoneInfo
 
-from config import settings
+from daystar.config import settings
 LOCAL_TZ = ZoneInfo(settings.LOCAL_TZ)
 
 def to_naive_local(ts: Union[str, datetime, float]) -> datetime:

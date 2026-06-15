@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 from typing import Optional, Union
-from core.database import db_query
+from daystar.core.database import db_query
 
 def query_event_near(dt: datetime, event_type: str, is_morning_sleep: bool = False) -> Optional[Union[dict, list]]:
     """Query database for an event near a given datetime.
