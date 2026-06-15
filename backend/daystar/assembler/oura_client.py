@@ -67,26 +67,3 @@ def fetch_oura_range(endpoint, start_day, end_day):
             break
 
     return {"data": all_records}
-
-
-def oura_api_request(endpoint: str, params: dict):
-    url = f"{OURA_API_BASE}{endpoint}"
-
-    # Build the full URL with encoded params for debugging
-    from urllib.parse import urlencode
-    full_url = f"{url}?{urlencode(params)}"
-    logger.debug("oura_api_request full_url: %s", full_url)
-
-    headers = {
-        "Authorization": f"Bearer {settings.OURA_TOKEN}",
-        "Accept": "application/json",
-    }
-
-    resp = requests.get(url, headers=headers, params=params, timeout=10)
-
-    if resp.status_code != 200:
-        raise RuntimeError(
-            f"Oura API error {resp.status_code}: {resp.text}"
-        )
-
-    return resp.json()

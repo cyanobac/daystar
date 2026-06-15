@@ -375,20 +375,3 @@ def fetch_workouts_auto(
         return fetch_workouts_from_file(
             workouts_path, start_day, end_day
         )
-
-
-# Deprecated: kept for backward compatibility
-def fetch_workouts(
-    start_day: date,
-    end_day: date,
-    workouts_path: str,
-) -> Dict[str, List[Dict]]:
-    """
-    Load workouts from a multi-day file.
-    
-    DEPRECATED: Use fetch_workouts_auto() instead, which auto-detects the format.
-    
-    This function is maintained for backward compatibility but delegates to
-    fetch_workouts_from_file().
-    """
-    return fetch_workouts_from_file(workouts_path, start_day, end_day)

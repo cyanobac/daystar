@@ -46,9 +46,8 @@ PATH). With no dates they default to today; one date means a single day; `END` i
 inclusive.
 
 `daystar/core/` holds shared infrastructure: `database.py` (MariaDB connection +
-`db_query`/`db_insert`/`db_execute` helpers), `circadian.py`, `paths.py`
-(`assemblies_dir`), `logging_setup.py`, `db_query_event_near.py` (dead, pending
-deletion), and formatting/JSON utilities.
+`db_query`/`db_insert`/`db_execute` helpers), `circadian.py`, `cli_helpers.py`,
+`paths.py` (`assemblies_dir`), and `logging_setup.py`.
 
 ## The circadian day (central design concept)
 
@@ -120,5 +119,3 @@ formatter** configured.
   once at startup. Level is DEBUG when `--verbose` is passed or `DEBUG=true` in the
   env, else INFO; logs go to stderr. Genuine user-facing output (`--summary` /
   `--dry-run` reports, `--help`, usage/arg errors) stays as `print()` on stdout.
-  The dead `daystar/core/db_query_event_near.py` still uses `print()` and is
-  pending deletion (Phase 5).
