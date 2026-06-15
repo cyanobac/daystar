@@ -21,6 +21,7 @@ dev = [
 [project.scripts]
 daystar-assemble = "daystar.assembler.main:main"
 daystar-import = "daystar.importer.main:main"
+daystar-apply-schema = "daystar.tools.apply_schema:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

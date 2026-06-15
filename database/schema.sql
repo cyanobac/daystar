@@ -126,8 +126,16 @@ CREATE TABLE IF NOT EXISTS workouts (
     INDEX idx_day (day)
 );
 
-CREATE TABLE IF NOT EXISTS daily_metrics (
-    -- Primary key
+-- ============================================================================
+-- PER-SOURCE DAILY METRICS
+-- The old monolithic daily_metrics table is split into per-source tables
+-- (oura_metrics, apple_metrics) plus a cross-source derived_metrics table for
+-- the second-pass stats. This DROP is transitional and can be removed once
+-- every database has been migrated off daily_metrics.
+-- ============================================================================
+DROP TABLE IF EXISTS daily_metrics;
+
+CREATE TABLE IF NOT EXISTS oura_metrics (
     day DATE PRIMARY KEY,
 
     -- OURA DAILY STRESS
@@ -157,6 +165,15 @@ CREATE TABLE IF NOT EXISTS daily_metrics (
     nightly_avg_hrv INT,
     nightly_respiratory_rate DOUBLE,
 
+    -- PROVENANCE
+    fetched_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS apple_metrics (
+    day DATE PRIMARY KEY,
+
     -- APPLE LONG-TERM PHYSIOLOGY (from workout context)
     apple_resting_hr DOUBLE,
     apple_hrv_sdnn DOUBLE,
@@ -170,8 +187,16 @@ CREATE TABLE IF NOT EXISTS daily_metrics (
     daily_max_hr INT,
     daily_hr_sample_count INT,
 
-    -- DERIVED METRICS (second pass)
+    -- PROVENANCE
+    fetched_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP
+);
 
+CREATE TABLE IF NOT EXISTS derived_metrics (
+    day DATE PRIMARY KEY,
+
+    -- Z-SCORES (cross-source second pass)
     z_resting_hr DOUBLE,
     z_hrv_sdnn DOUBLE,
     z_vo2max DOUBLE,
@@ -180,6 +205,7 @@ CREATE TABLE IF NOT EXISTS daily_metrics (
     z_temperature DOUBLE,
     z_respiratory_rate DOUBLE,
 
+    -- 7-DAY ROLLING MEAN
     mean7_resting_hr DOUBLE,
     mean7_hrv_sdnn DOUBLE,
     mean7_vo2max DOUBLE,
@@ -188,6 +214,7 @@ CREATE TABLE IF NOT EXISTS daily_metrics (
     mean7_temperature DOUBLE,
     mean7_respiratory_rate DOUBLE,
 
+    -- 7-DAY ROLLING STD
     std7_resting_hr DOUBLE,
     std7_hrv_sdnn DOUBLE,
     std7_vo2max DOUBLE,
@@ -197,8 +224,7 @@ CREATE TABLE IF NOT EXISTS daily_metrics (
     std7_respiratory_rate DOUBLE,
 
     -- PROVENANCE
-    fetched_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    computed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP
 );
 

@@ -75,9 +75,10 @@ python -m daystar.assembler.main --dry-run --verbose 2026-02-10 2026-02-13
 python -m daystar.importer.main --force 2026-02-14
 ```
 
-Dependencies and console-script entry points (`daystar-assemble`, `daystar-import`)
-are declared in `backend/pyproject.toml`; `requirements.txt` is a legacy pinned
-freeze. There is currently **no test suite, linter, or formatter** configured.
+Dependencies and console-script entry points (`daystar-assemble`, `daystar-import`,
+`daystar-apply-schema`) are declared in `backend/pyproject.toml`; `requirements.txt`
+is a legacy pinned freeze. There is currently **no test suite, linter, or
+formatter** configured.
 
 ## Conventions & gotchas
 
@@ -88,9 +89,17 @@ freeze. There is currently **no test suite, linter, or formatter** configured.
 - **Secrets** live in `.env` (loaded once by `daystar/config.py` via `settings`).
   Required keys: `MARIADB_*`, `MARIADB_PORT`, `OURA_TOKEN`, `LOCAL_TZ`, `DEBUG`.
   Copy `.env.example` to start. The DB listens on **3307** on the host.
-- **Schema is not migrated**: `database/schema.sql` is the single source of truth
-  (idempotent `CREATE TABLE IF NOT EXISTS`). Apply changes by editing this file and
-  re-running it; there is no migration tool.
+- **Schema is the source of truth, not migrated**: `database/schema.sql` holds the
+  full schema with idempotent statements (`CREATE TABLE IF NOT EXISTS`, and
+  transitional `DROP TABLE IF EXISTS`). Apply changes by editing this file and
+  re-running it against the DB with `python -m daystar.tools.apply_schema`
+  (console script `daystar-apply-schema`), which reports created/dropped tables.
+  There is no versioned migration tool.
+- **Per-source metrics tables**: daily metrics live in `oura_metrics` and
+  `apple_metrics` (split by source), plus `derived_metrics` for the cross-source
+  second-pass stats (z/mean7/std7), which is created but not yet populated. These
+  replaced the old monolithic `daily_metrics` table. `daily_hr_samples` holds raw
+  Apple HR samples.
 - **Oura API quirks** (see `docs/api-notes/oura.md`): Oura uses its own 6 PM
   "sleep day" rule, returns naps alongside primary sleep on the same `day`, and
   treats `end_date` as effectively exclusive — code must compensate.

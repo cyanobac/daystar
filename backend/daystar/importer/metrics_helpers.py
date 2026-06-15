@@ -172,15 +172,20 @@ def extract_daily_hr_samples(payload, _calendar_day):
 
 
 # ------------------------------------------------------------
-# BUILD THE FULL DAILY METRICS ROW
+# BUILD PER-SOURCE METRICS ROWS
 # ------------------------------------------------------------
-def build_daily_metrics_row(day, payload):
+def build_oura_metrics_row(day, payload):
+    """Oura-sourced daily metrics: stress, readiness, nightly sleep aggregates."""
     row = {"day": day}
-
     row.update(extract_oura_stress(payload))
     row.update(extract_oura_readiness(payload))
     row.update(extract_sleep_aggregates(payload))
+    return row
+
+
+def build_apple_metrics_row(day, payload):
+    """Apple-sourced daily metrics: long-term physiology and daily HR aggregates."""
+    row = {"day": day}
     row.update(extract_apple_context(payload))
     row.update(extract_apple_daily_hr(payload))
-    
     return row
