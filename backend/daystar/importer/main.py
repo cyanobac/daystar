@@ -5,22 +5,23 @@ importer/import.py
 import sys
 import json
 import os
+import logging
 from datetime import datetime, timedelta
 from daystar.core.database import get_connection
 from daystar.core.cli_helpers import parse_zero_one_two_day_args
+from daystar.core.logging_setup import configure_logging
 from daystar.importer.import_sleeps import import_sleeps
 from daystar.importer.import_sessions import import_sessions
 from daystar.importer.import_workouts import import_workouts
 from daystar.importer.import_metrics import import_daily_metrics
 
-from daystar.config import settings
-DEBUG = settings.DEBUG
+logger = logging.getLogger(__name__)
 
 def parse_day_from_payload(payload):
     try:
         return datetime.strptime(payload["day"], "%Y-%m-%d").date()
     except Exception:
-        print("ERROR: payload missing valid 'day' field")
+        logger.error("payload missing valid 'day' field")
         sys.exit(1)
 
 
@@ -59,6 +60,8 @@ def main():
             sys.exit(1)
         args = args[1:]
 
+    configure_logging(verbose)
+
     # NOW args contains only positional arguments
     if len(args) > 3:
         print("Usage: python -m importer.import [--force] [--summary] [--dry-run] [--verbose] [START [END [ASSEMBLIES_DIR]]]")
@@ -69,19 +72,16 @@ def main():
     assemblies_dir = args[2] if len(args) == 3 else "assemblies"
 
     do_delete = force
-    print(f"Force mode: {'ON' if do_delete else 'OFF'}")
+    logger.debug("force mode: %s", "ON" if do_delete else "OFF")
 
     try:
         start_day, end_day = parse_zero_one_two_day_args(start_arg, end_arg, start_name="START", end_name="END")
     except ValueError as e:
-        print(f"ERROR: {e}")
+        logger.error("%s", e)
         sys.exit(1)
 
     json_paths = generate_day_paths(start_day, end_day, assemblies_dir)
-    if verbose:
-        print(f"Generated JSON paths for days {start_day} to {end_day}:")
-        for path in json_paths:
-            print(f"  {path}")
+    logger.debug("generated JSON paths for days %s to %s: %s", start_day, end_day, json_paths)
 
     # ---------------------------------------------------------
     # DB connection
@@ -98,11 +98,10 @@ def main():
         # Process each file
         # ---------------------------------------------------------
         for json_path in json_paths:
-            if verbose:
-                print(f"\n[importer] Loading {json_path}")
+            logger.debug("loading %s", json_path)
 
             if not os.path.exists(json_path):
-                print(f"ERROR: File not found: {json_path}")
+                logger.error("file not found: %s", json_path)
                 continue
 
             with open(json_path, "r") as f:
@@ -110,8 +109,7 @@ def main():
 
             day = parse_day_from_payload(payload)
 
-            if verbose:
-                print(f"[importer] Parsed day: {day}")
+            logger.debug("parsed day: %s", day)
 
             # Summary-only mode
             if summary:
@@ -131,26 +129,21 @@ def main():
             # -----------------------------------------------------
             # Run importers
             # -----------------------------------------------------
-            if verbose:
-                print(f"[importer] Importing sleep for {day}")
+            logger.debug("importing sleep for %s", day)
             import_sleeps(cursor, day, payload, do_delete=do_delete)
 
-            if verbose:
-                print(f"[importer] Importing sessions for {day}")
+            logger.debug("importing sessions for %s", day)
             import_sessions(cursor, day, payload, do_delete=do_delete)
 
-            if verbose:
-                print(f"[importer] Importing workouts for {day}")
+            logger.debug("importing workouts for %s", day)
             import_workouts(cursor, day, payload, do_delete=do_delete)
 
-            if verbose:
-                print(f"[importer] Importing metrics for {day}")
-                # print("payload", payload)
+            logger.debug("importing metrics for %s", day)
             import_daily_metrics(cursor, day, payload, do_delete=do_delete)
 
             db.commit()
 
-            print(f"Imported {day} from {json_path}")
+            logger.info("imported %s from %s", day, json_path)
 
     # ---------------------------------------------------------
     # Print summary

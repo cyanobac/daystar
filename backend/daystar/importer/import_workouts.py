@@ -3,18 +3,19 @@
 importer/import_workouts.py
 """
 import json
+import logging
 
-from daystar.config import settings
-DEBUG = settings.DEBUG
+logger = logging.getLogger(__name__)
+
 
 def import_workouts(cursor, day, payload, do_delete=False):
     records = payload.get("workouts", [])
     if not records:
-        print(f"No workout records for {day}")
+        logger.debug("no workout records for %s", day)
         return 0
 
     if do_delete:
-        print(f"Deleting existing workout records for {day}...")
+        logger.debug("deleting existing workout records for %s", day)
         cursor.execute("DELETE FROM workouts WHERE day = ?", (day,))
 
     count = 0
@@ -64,5 +65,5 @@ def import_workouts(cursor, day, payload, do_delete=False):
 
         count += 1
 
-    print(f"Imported {count} workout records")
+    logger.info("imported %d workout records", count)
     return count

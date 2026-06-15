@@ -29,19 +29,23 @@ Examples:
 import sys
 import os
 import json
+import logging
 from datetime import datetime, timedelta
 from typing import Dict, List
 
 from daystar.assembler.common import serialize_for_json
 from daystar.core.cli_helpers import parse_day_pair, parse_zero_one_two_day_args
+from daystar.core.logging_setup import configure_logging
 from daystar.assembler.common import normalize_daily_hr_block
 from daystar.assembler.fetch_apple import fetch_workouts_auto, fetch_daily_hr
 from daystar.assembler.fetch_oura import (
-    fetch_sleep, 
-    fetch_sessions, 
+    fetch_sleep,
+    fetch_sessions,
     fetch_daily_metrics,
     fetch_daily_readiness,
 )
+
+logger = logging.getLogger(__name__)
 
 def format_timestamp(ts: str) -> str:
     """
@@ -88,7 +92,7 @@ def extract_daily_hr_for_day(workouts_for_day):
     daily_hr is identical across workouts for the same day.
     """
     for w in workouts_for_day:
-        print("w:", w)
+        logger.debug("workout entry: %s", w)
         hr = w.get("daily_hr")
         if hr:
             return hr
@@ -96,10 +100,9 @@ def extract_daily_hr_for_day(workouts_for_day):
 
 
 def assemble(
-    start_str: str, 
-    end_str: str, 
-    workouts_path_str: str, 
-    verbose: bool = False
+    start_str: str,
+    end_str: str,
+    workouts_path_str: str,
 ) -> Dict[str, Dict]:
     """
     Assemble unified health data payloads for a date range.
@@ -107,18 +110,17 @@ def assemble(
 
     start, end = parse_day_pair(start_str, end_str, start_name="START", end_name="END")
 
-    if verbose:
-        print(f"\n=== Fetching data for {start} to {end} ===\n")
+    logger.debug("fetching data for %s to %s", start, end)
 
     # ------------------------------------------------------------
     # Bulk fetch from all sources
     # ------------------------------------------------------------
-    sleep_by_day = fetch_sleep(start, end, verbose=verbose)
-    sessions_by_day = fetch_sessions(start, end, verbose=verbose)
-    workouts_by_day = fetch_workouts_auto(start, end, workouts_path_str, verbose=verbose)
-    metrics_by_day = fetch_daily_metrics(start, end, verbose=verbose)
-    readiness_by_day = fetch_daily_readiness(start, end, verbose=verbose)
-    daily_hr_by_day = fetch_daily_hr(start, end, workouts_path_str, verbose=verbose)
+    sleep_by_day = fetch_sleep(start, end)
+    sessions_by_day = fetch_sessions(start, end)
+    workouts_by_day = fetch_workouts_auto(start, end, workouts_path_str)
+    metrics_by_day = fetch_daily_metrics(start, end)
+    readiness_by_day = fetch_daily_readiness(start, end)
+    daily_hr_by_day = fetch_daily_hr(start, end, workouts_path_str)
 
     # ------------------------------------------------------------
     # Helpers
@@ -298,7 +300,7 @@ def write_payloads(
         out_path = os.path.join(output_dir, f"day_{day_str}.json")
 
         if os.path.exists(out_path) and not force:
-            print(f"Skipping existing file: {out_path} (use --force to overwrite)")
+            logger.info("skipping existing file: %s (use --force to overwrite)", out_path)
             continue
 
         # Convert datetime objects to ISO8601 strings
@@ -307,7 +309,7 @@ def write_payloads(
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(payload, f, indent=2, ensure_ascii=False)
 
-        print(f"Wrote {out_path}")
+        logger.info("wrote %s", out_path)
 
 
 def parse_args(args: List[str]) -> tuple:
@@ -359,6 +361,8 @@ def main():
     # Parse arguments
     flags, positional = parse_args(args)
 
+    configure_logging(flags["verbose"])
+
     # Validate positional arguments
     if len(positional) > 3:
         print("Error: Accepts [START [END [WORKOUTS_PATH]]]", file=sys.stderr)
@@ -381,8 +385,7 @@ def main():
     # Assemble data
     try:
         day_payloads = assemble(
-            start_str, end_str, workouts_path_str, 
-            verbose=flags["verbose"]
+            start_str, end_str, workouts_path_str
         )
     except Exception as e:
         print(f"Error assembling data: {e}", file=sys.stderr)

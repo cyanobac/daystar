@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 # assembler/oura_client.py
+import logging
 import requests
 from datetime import timedelta
 from daystar.config import settings
+
+logger = logging.getLogger(__name__)
 
 OURA_API_BASE = "https://api.ouraring.com"
 
@@ -52,16 +55,10 @@ def fetch_oura_range(endpoint, start_day, end_day):
         resp = requests.get(url, headers=headers, params=params)
         data = resp.json()
 
-        if settings.DEBUG:
-            print("[fetch_oura_range] ", resp.url,
-                "  Status:",
-                resp.status_code,
-                "  resp size:",
-                len(resp.content),
-                "  next_token:",
-                data.get("next_token"),
-            )
-            # print(data)
+        logger.debug(
+            "%s status=%s size=%s next_token=%s",
+            resp.url, resp.status_code, len(resp.content), data.get("next_token"),
+        )
 
         all_records.extend(data.get("data", []))
 
@@ -78,7 +75,7 @@ def oura_api_request(endpoint: str, params: dict):
     # Build the full URL with encoded params for debugging
     from urllib.parse import urlencode
     full_url = f"{url}?{urlencode(params)}"
-    print("oura_api_request full_url:", full_url)
+    logger.debug("oura_api_request full_url: %s", full_url)
 
     headers = {
         "Authorization": f"Bearer {settings.OURA_TOKEN}",

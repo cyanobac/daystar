@@ -96,5 +96,10 @@ freeze. There is currently **no test suite, linter, or formatter** configured.
   treats `end_date` as effectively exclusive — code must compensate.
 - **Timestamps** are stored as naive local datetimes; conversion happens in
   `daystar/assembler/common.py:to_naive_local` using `LOCAL_TZ`.
-- The codebase has many leftover `print(...)` debug statements (e.g. in
-  `daystar/core/database.py`); these are slated to move to `logging` (Phase 3).
+- **Logging**: library modules use `logging.getLogger(__name__)` for diagnostic
+  output; the two CLI entry points call `core/logging_setup.py:configure_logging()`
+  once at startup. Level is DEBUG when `--verbose` is passed or `DEBUG=true` in the
+  env, else INFO; logs go to stderr. Genuine user-facing output (`--summary` /
+  `--dry-run` reports, `--help`, usage/arg errors) stays as `print()` on stdout.
+  The dead `daystar/core/db_query_event_near.py` still uses `print()` and is
+  pending deletion (Phase 5).

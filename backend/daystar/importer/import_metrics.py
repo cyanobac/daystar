@@ -2,10 +2,12 @@
 """
 importer/import_metrics.py
 """
+import logging
+
 from daystar.importer.metrics_helpers import build_daily_metrics_row, extract_daily_hr_samples
 
-from daystar.config import settings
-DEBUG = settings.DEBUG
+logger = logging.getLogger(__name__)
+
 
 def import_daily_metrics(cursor, day, payload, do_delete=False):
     """
@@ -20,7 +22,7 @@ def import_daily_metrics(cursor, day, payload, do_delete=False):
     Produces one row in daily_metrics.
     """
 
-    print(f"\n[import] Daily metrics for {day}")
+    logger.debug("daily metrics for %s", day)
 
     # Build the canonical row dict
     row = build_daily_metrics_row(day, payload)
@@ -28,12 +30,12 @@ def import_daily_metrics(cursor, day, payload, do_delete=False):
     # If everything is empty, skip
     non_day_values = [v for k, v in row.items() if k != "day"]
     if all(v is None for v in non_day_values):
-        print(f"[import] No metrics/readiness/sleep/context/daily_hr for {day}, skipping.")
+        logger.debug("no metrics/readiness/sleep/context/daily_hr for %s, skipping", day)
         return 0
 
     # Optional delete
     if do_delete:
-        print(f"[import] Deleting existing row for {day}")
+        logger.debug("deleting existing metrics row for %s", day)
         cursor.execute("DELETE FROM daily_metrics WHERE day = ?", (day,))
         cursor.execute("DELETE FROM daily_hr_samples WHERE day = ?", (day,))
 
@@ -50,12 +52,12 @@ def import_daily_metrics(cursor, day, payload, do_delete=False):
 
     # Execute
     cursor.execute(sql, tuple(row.values()))
-    print(f"[import] Upserted daily_metrics row for {day}")
+    logger.debug("upserted daily_metrics row for %s", day)
 
     # Insert raw HR samples
     samples = extract_daily_hr_samples(payload, day)
     if samples:
-        print(f"[import] Inserting {len(samples)} daily HR samples for {day}")
+        logger.debug("inserting %d daily HR samples for %s", len(samples), day)
         cursor.executemany(
             """
             INSERT INTO daily_hr_samples (day, sample_ts, bpm, source)
@@ -64,7 +66,7 @@ def import_daily_metrics(cursor, day, payload, do_delete=False):
             [(s["day"], s["sample_ts"], int(round(s["bpm"])), s["source"]) for s in samples]
         )
     else:
-        print(f"[import] No daily HR samples for {day}")
+        logger.debug("no daily HR samples for %s", day)
 
     return 1
 

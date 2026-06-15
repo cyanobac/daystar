@@ -9,9 +9,13 @@ slightly higher overhead. For this application's usage patterns (occasional quer
 the trade-off is worthwhile.
 """
 
+import logging
+
 import mariadb
 from daystar.config import settings
 from contextlib import contextmanager
+
+logger = logging.getLogger(__name__)
 
 # ============================================================================
 # CONNECTION MANAGEMENT
@@ -42,7 +46,7 @@ def get_connection():
         # print("[get_connection] Connection established")
         yield conn
     except mariadb.Error as e:
-        print(f"[get_connection] ERROR: {e}")
+        logger.error("connection failed: %s", e)
         raise
     finally:
         if conn:
@@ -88,10 +92,10 @@ def db_query(query, params=None, *, fetch="all", dictionary=True):
         Connection is automatically closed after query execution, even if
         an exception occurs.
     """
-    print(f"[database.db_query] Executing query with fetch={fetch}, dictionary={dictionary}")
-    print(f"[database.db_query] Query: {query}")
-    print(f"[database.db_query] Params: {params}")
-    
+    logger.debug("db_query fetch=%s dictionary=%s", fetch, dictionary)
+    logger.debug("query: %s", query)
+    logger.debug("params: %s", params)
+
     conn = None
     cursor = None
     
@@ -101,12 +105,12 @@ def db_query(query, params=None, *, fetch="all", dictionary=True):
         
         if fetch == "one":
             result = cursor.fetchone()
-            print(f"[database.db_query] Fetched one row")
+            logger.debug("fetched one row")
         elif fetch == "all":
             result = cursor.fetchall()
-            print(f"[database.db_query] Fetched {len(result) if result else 0} rows")
+            logger.debug("fetched %d rows", len(result) if result else 0)
         else:
-            print(f"[database.db_query] WARNING: Invalid fetch mode '{fetch}'")
+            logger.warning("invalid fetch mode %r", fetch)
             result = None
         
         return result
@@ -126,8 +130,8 @@ def db_insert(query, params=None):
     Note:
         Connection is automatically committed and closed after execution.
     """
-    print(f"database.db_insert entered")
-    
+    logger.debug("db_insert entered")
+
     with get_connection() as conn:
         cursor = conn.cursor(dictionary=True)
         cursor.execute(query, params or ())
@@ -167,23 +171,20 @@ def db_execute(query, params=None):
         Connection is automatically committed and closed after execution,
         even if an exception occurs. Failed queries are automatically rolled back.
     """
-    print(f"[database.db_execute] Executing modification query")
-    print(f"[database.db_execute] Query: {query}")
-    print(f"[database.db_execute] Params: {params}")
-    
+    logger.debug("db_execute query: %s", query)
+    logger.debug("db_execute params: %s", params)
+
     conn = None
     cursor = None
-    
+
     with get_connection() as conn:
         cursor = conn.cursor()
-        print(f"[database.db_execute] Created cursor")
-        
+
         # Execute query with parameters
         cursor.execute(query, params or ())
-        print(f"[database.db_execute] Query executed, rows affected: {cursor.rowcount}")
-        
+        logger.debug("db_execute rows affected: %s", cursor.rowcount)
+
         # Commit transaction
         conn.commit()
-        print(f"[database.db_execute] Transaction committed successfully")
-        
+
         return True

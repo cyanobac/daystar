@@ -7,11 +7,14 @@ normalizes timestamps to naive local time, and assigns workouts to circadian day
 
 import os
 import json
+import logging
 from datetime import date, timedelta
 from typing import Dict, List
 
 from daystar.assembler.common import to_naive_local, normalize_hr_array, normalize_daily_hr_block
 from daystar.core.circadian import find_circadian_day
+
+logger = logging.getLogger(__name__)
 
 
 def is_day_export_envelope(item: Dict) -> bool:
@@ -100,7 +103,6 @@ def fetch_daily_hr(
     start_day: date,
     end_day: date,
     workouts_path: str,
-    verbose: bool = False,
 ) -> Dict[str, Dict]:
     """
     Fetch raw Apple daily_hr blocks for each day in [start_day, end_day].
@@ -116,8 +118,7 @@ def fetch_daily_hr(
 
     # Directory case: per-day files
     if os.path.isdir(workouts_path):
-        if verbose:
-            print(f"[daily_hr] Loading per-day daily_hr from {workouts_path}")
+        logger.debug("loading per-day daily_hr from %s", workouts_path)
 
         day = start_day
         while day <= end_day:
@@ -125,13 +126,11 @@ def fetch_daily_hr(
             filename = os.path.join(workouts_path, f"workouts_{day_str}.json")
 
             if not os.path.exists(filename):
-                if verbose:
-                    print(f"[daily_hr] No file found for {day_str}")
+                logger.debug("no daily_hr file found for %s", day_str)
                 day += timedelta(days=1)
                 continue
 
-            if verbose:
-                print(f"[daily_hr] Loading {filename}")
+            logger.debug("loading daily_hr %s", filename)
 
             with open(filename, "r") as f:
                 raw = json.load(f)
@@ -150,8 +149,7 @@ def fetch_daily_hr(
         return results
 
     # File case: single multi-day JSON
-    if verbose:
-        print(f"[daily_hr] Loading multi-day daily_hr from {workouts_path}")
+    logger.debug("loading multi-day daily_hr from %s", workouts_path)
 
     if not os.path.exists(workouts_path):
         raise FileNotFoundError(f"Workout file not found: {workouts_path}")
@@ -174,7 +172,7 @@ def fetch_daily_hr(
     return results
 
 
-def normalize_workout_record(wrapper: Dict, day_str: str, verbose: bool = False) -> Dict:
+def normalize_workout_record(wrapper: Dict, day_str: str) -> Dict:
     item = wrapper.get("workout")
     if not item:
         return None
@@ -216,10 +214,9 @@ def normalize_workout_record(wrapper: Dict, day_str: str, verbose: bool = False)
 
 
 def fetch_workouts_from_directory(
-    workouts_dir: str, 
-    start_day: date, 
-    end_day: date, 
-    verbose: bool = False
+    workouts_dir: str,
+    start_day: date,
+    end_day: date,
 ) -> Dict[str, List[Dict]]:
     """
     Load workouts from per-day JSON files in a directory.
@@ -230,13 +227,11 @@ def fetch_workouts_from_directory(
         workouts_dir: Directory containing per-day workout files
         start_day: First date to load (inclusive)
         end_day: Last date to load (inclusive)
-        verbose: If True, print file loading progress
-        
+
     Returns:
         Dict mapping date strings to lists of normalized workout dicts
     """
-    if verbose:
-        print(f"[workouts] Loading per-day workout files from {workouts_dir}")
+    logger.debug("loading per-day workout files from %s", workouts_dir)
 
     # Initialize results for each day
     results = {
@@ -250,20 +245,18 @@ def fetch_workouts_from_directory(
         filename = os.path.join(workouts_dir, f"workouts_{day_str}.json")
 
         if not os.path.exists(filename):
-            if verbose:
-                print(f"[workouts] No file found for {day_str}")
+            logger.debug("no workout file found for %s", day_str)
             day += timedelta(days=1)
             continue
 
-        if verbose:
-            print(f"[workouts] Loading {filename}")
+        logger.debug("loading workouts %s", filename)
 
         with open(filename, "r") as f:
             raw = json.load(f)
 
         # Process workout wrappers from either old or new file shape
         for wrapper in iter_workout_wrappers(raw):
-            normalized = normalize_workout_record(wrapper, day_str, verbose)
+            normalized = normalize_workout_record(wrapper, day_str)
             if normalized:
                 results[day_str].append(normalized)
 
@@ -273,10 +266,9 @@ def fetch_workouts_from_directory(
 
 
 def fetch_workouts_from_file(
-    workouts_file: str, 
-    start_day: date, 
-    end_day: date, 
-    verbose: bool = False
+    workouts_file: str,
+    start_day: date,
+    end_day: date,
 ) -> Dict[str, List[Dict]]:
     """
     Load workouts from a single multi-day JSON file.
@@ -288,17 +280,15 @@ def fetch_workouts_from_file(
         workouts_file: Path to multi-day workout JSON file
         start_day: First date to include (inclusive)
         end_day: Last date to include (inclusive)
-        verbose: If True, print processing details
-        
+
     Returns:
         Dict mapping date strings to lists of normalized workout dicts
-        
+
     Raises:
         FileNotFoundError: If workouts_file doesn't exist
         ValueError: If file doesn't contain a JSON list
     """
-    if verbose:
-        print(f"[workouts] Loading multi-day workouts from {workouts_file}")
+    logger.debug("loading multi-day workouts from %s", workouts_file)
 
     if not os.path.exists(workouts_file):
         raise FileNotFoundError(f"Workout file not found: {workouts_file}")
@@ -309,9 +299,9 @@ def fetch_workouts_from_file(
     if not isinstance(raw, list):
         raise ValueError(f"Workout file {workouts_file} must contain a JSON list")
 
-    if verbose:
+    if logger.isEnabledFor(logging.DEBUG):
         shape = "day envelopes" if (raw and is_day_export_envelope(raw[0])) else "workout wrappers"
-        print(f"[workouts] Loaded {len(raw)} {shape}")
+        logger.debug("loaded %d %s", len(raw), shape)
 
     # Initialize results for each circadian day
     results = {
@@ -320,7 +310,7 @@ def fetch_workouts_from_file(
     }
 
     for wrapper in iter_workout_wrappers(raw):
-        normalized = normalize_workout_record(wrapper, "multi-day", verbose)
+        normalized = normalize_workout_record(wrapper, "multi-day")
         if not normalized:
             continue
 
@@ -331,8 +321,7 @@ def fetch_workouts_from_file(
         # Workouts are keyed by start time, so pass end_ts=None.
         circadian_day = find_circadian_day(start_ts, None)
 
-        if verbose:
-            print(f"[workouts] {start_ts} -- {end_ts} -> circadian day: {circadian_day}")
+        logger.debug("%s -- %s -> circadian day %s", start_ts, end_ts, circadian_day)
 
         # Only include if within requested range (+ 1 day buffer)
         if not (start_day <= circadian_day <= end_day + timedelta(days=1)):
@@ -346,10 +335,9 @@ def fetch_workouts_from_file(
 
 
 def fetch_workouts_auto(
-    start_day: date, 
-    end_day: date, 
-    workouts_path: str, 
-    verbose: bool = False
+    start_day: date,
+    end_day: date,
+    workouts_path: str,
 ) -> Dict[str, List[Dict]]:
     """
     Auto-detect workout data format and load appropriately.
@@ -364,17 +352,15 @@ def fetch_workouts_auto(
         start_day: First date to load (inclusive)
         end_day: Last date to load (inclusive)
         workouts_path: Path to directory or file
-        verbose: If True, print processing details
-        
+
     Returns:
         Dict mapping date strings to lists of normalized workout dicts
-        
+
     Example:
         >>> workouts = fetch_workouts_auto(
-        ...     date(2026, 2, 12), 
+        ...     date(2026, 2, 12),
         ...     date(2026, 2, 13),
         ...     "workouts/",
-        ...     verbose=True
         ... )
         >>> len(workouts["2026-02-12"])
         1
@@ -382,21 +368,20 @@ def fetch_workouts_auto(
     # Check if path is a directory
     if os.path.isdir(workouts_path):
         return fetch_workouts_from_directory(
-            workouts_path, start_day, end_day, verbose
+            workouts_path, start_day, end_day
         )
     else:
         # Treat as single multi-day file
         return fetch_workouts_from_file(
-            workouts_path, start_day, end_day, verbose
+            workouts_path, start_day, end_day
         )
 
 
 # Deprecated: kept for backward compatibility
 def fetch_workouts(
-    start_day: date, 
-    end_day: date, 
-    workouts_path: str, 
-    verbose: bool = False
+    start_day: date,
+    end_day: date,
+    workouts_path: str,
 ) -> Dict[str, List[Dict]]:
     """
     Load workouts from a multi-day file.
@@ -406,4 +391,4 @@ def fetch_workouts(
     This function is maintained for backward compatibility but delegates to
     fetch_workouts_from_file().
     """
-    return fetch_workouts_from_file(workouts_path, start_day, end_day, verbose)
+    return fetch_workouts_from_file(workouts_path, start_day, end_day)

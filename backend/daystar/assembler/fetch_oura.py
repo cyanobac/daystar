@@ -5,6 +5,7 @@ Fetches sleep periods, meditation sessions, and daily metrics from the Oura API,
 normalizes timestamps to naive local time, and assigns records to circadian days.
 """
 
+import logging
 from datetime import date, timedelta
 from statistics import mean
 from typing import Dict, List, Optional, Tuple
@@ -12,6 +13,8 @@ from typing import Dict, List, Optional, Tuple
 from daystar.core.circadian import find_circadian_day
 from daystar.assembler.common import to_naive_local, normalize_timeseries_array
 from daystar.assembler.oura_client import fetch_oura_range
+
+logger = logging.getLogger(__name__)
 
 
 def extract_numeric_items(series: Optional[Dict]) -> List[float]:
@@ -61,9 +64,8 @@ def compute_session_metrics(item: Dict) -> Tuple[Optional[int], Optional[int], O
 
 
 def fetch_sleep(
-    start_day: date, 
-    end_day: date, 
-    verbose: bool = False
+    start_day: date,
+    end_day: date,
 ) -> Dict[str, List[Dict]]:
     """
     Fetch and normalize Oura sleep periods for a date range.
@@ -75,8 +77,7 @@ def fetch_sleep(
     Args:
         start_day: First date to fetch (inclusive)
         end_day: Last date to fetch (inclusive)
-        verbose: If True, print progress information
-        
+
     Returns:
         Dict mapping date strings ("YYYY-MM-DD") to lists of normalized sleep dicts.
         Each sleep dict contains:
@@ -90,15 +91,13 @@ def fetch_sleep(
         >>> sleep_data = fetch_sleep(date(2026, 2, 12), date(2026, 2, 13))
         >>> sleep_data["2026-02-12"][0]["start_ts"]
     """
-    if verbose:
-        print(f"[fetch_sleep] Fetching sleep range {start_day} -> {end_day}")
+    logger.debug("fetching sleep range %s -> %s", start_day, end_day)
 
     # Fetch raw Oura data (already paginated by fetch_oura_range)
     raw = fetch_oura_range("sleep", start_day, end_day)
     records = raw.get("data", []) or []
 
-    if verbose:
-        print(f"[fetch_sleep] Retrieved {len(records)} raw sleep records")
+    logger.debug("retrieved %d raw sleep records", len(records))
 
     # Initialize results dict for each circadian day, plus one extra crossover
     # day (end_day + 1) since sleep is keyed by wake time and the range guard
@@ -119,12 +118,11 @@ def fetch_sleep(
         # Sleep is keyed by wake time (end_ts), so pass start_ts=None.
         circadian_day = find_circadian_day(None, end_ts)
 
-        if verbose:
-            print(f"[fetch_sleep] {start_ts} -- {end_ts} -> circadian day: {circadian_day}  Oura day: {oura_day}")
+        logger.debug("%s -- %s -> circadian day %s (oura day %s)", start_ts, end_ts, circadian_day, oura_day)
 
         # Only include if within requested range (+ 1 day buffer)
         if not (start_day <= circadian_day <= end_day + timedelta(days=1)):
-            print(f"[fetch_sleep] Skipping sleep period {start_ts} -- {end_ts} outside requested range")
+            logger.debug("skipping sleep period %s -- %s outside requested range", start_ts, end_ts)
             continue
         
         day_str = circadian_day.isoformat()
@@ -185,9 +183,8 @@ def fetch_sleep(
 
 
 def fetch_sessions(
-    start_day: date, 
-    end_day: date, 
-    verbose: bool = False
+    start_day: date,
+    end_day: date,
 ) -> Dict[str, List[Dict]]:
     """
     Fetch and normalize Oura meditation sessions for a date range.
@@ -199,8 +196,7 @@ def fetch_sessions(
     Args:
         start_day: First date to fetch (inclusive)
         end_day: Last date to fetch (inclusive)
-        verbose: If True, print progress information
-        
+
     Returns:
         Dict mapping date strings ("YYYY-MM-DD") to lists of normalized session dicts.
         Each session dict contains:
@@ -215,14 +211,12 @@ def fetch_sessions(
         >>> sessions["2026-02-12"][0]["session_type"]
         'meditation'
     """
-    if verbose:
-        print(f"[sessions] Fetching session range {start_day} -> {end_day}")
+    logger.debug("fetching session range %s -> %s", start_day, end_day)
 
     raw = fetch_oura_range("session", start_day, end_day)
     records = raw.get("data", []) or []
 
-    if verbose:
-        print(f"[sessions] Retrieved {len(records)} raw session records")
+    logger.debug("retrieved %d raw session records", len(records))
 
     # Initialize results dict for each circadian day, plus one extra crossover
     # day (end_day + 1) since the range guard below admits that day.
@@ -240,8 +234,7 @@ def fetch_sessions(
         # Sessions are keyed by start time, so pass end_ts=None.
         circadian_day = find_circadian_day(start_ts, None)
 
-        if verbose:
-            print(f"[sessions] {start_ts} -- {end_ts} -> circadian day: {circadian_day}")
+        logger.debug("%s -- %s -> circadian day %s", start_ts, end_ts, circadian_day)
 
         # Only include if within requested range (+ 1 day buffer)
         if not (start_day <= circadian_day <= end_day + timedelta(days=1)):
@@ -287,15 +280,13 @@ def fetch_sessions(
 def fetch_daily_readiness(
     start_day: date,
     end_day: date,
-    verbose: bool = False
 ) -> Dict[str, Optional[Dict]]:
     """
     Fetch Oura daily readiness metrics for a date range.
     Matches the actual v2 readiness payload structure.
     """
 
-    if verbose:
-        print(f"[daily_readiness] Fetching readiness {start_day} -> {end_day}")
+    logger.debug("fetching readiness %s -> %s", start_day, end_day)
 
     raw = fetch_oura_range("daily_readiness", start_day, end_day)
     records = raw.get("data", []) or []
@@ -317,8 +308,7 @@ def fetch_daily_readiness(
         if day_str < start_day.isoformat() or day_str > end_day.isoformat():
             continue
 
-        if verbose:
-            print(f"[daily_readiness] results[{day_str}] <- assigning")
+        logger.debug("readiness results[%s] <- assigning", day_str)
 
         contributors = item.get("contributors", {})
 
@@ -352,9 +342,8 @@ def fetch_daily_readiness(
 
 
 def fetch_daily_metrics(
-    start_day: date, 
-    end_day: date, 
-    verbose: bool = False
+    start_day: date,
+    end_day: date,
 ) -> Dict[str, Optional[Dict]]:
     """
     Fetch Oura daily summary metrics for a date range.
@@ -365,8 +354,7 @@ def fetch_daily_metrics(
     Args:
         start_day: First date to fetch (inclusive)
         end_day: Last date to fetch (inclusive)
-        verbose: If True, print progress information
-        
+
     Returns:
         Dict mapping date strings ("YYYY-MM-DD") to metric dicts or None.
         Each metric dict contains:
@@ -379,14 +367,12 @@ def fetch_daily_metrics(
         >>> metrics["2026-02-12"]["sr_summary"]
         'restored'
     """
-    if verbose:
-        print(f"[daily_metrics] Fetching daily metrics {start_day} -> {end_day}")
+    logger.debug("fetching daily metrics %s -> %s", start_day, end_day)
 
     raw = fetch_oura_range("daily_stress", start_day, end_day)
     records = raw.get("data", []) or []
 
-    if verbose:
-        print(f"[daily_metrics] Retrieved {len(records)} raw daily records")
+    logger.debug("retrieved %d raw daily records", len(records))
 
     # Initialize empty dict for each calendar day (+ 1 extra for crossover)
     results = {
@@ -403,8 +389,7 @@ def fetch_daily_metrics(
         if day_str < start_day.isoformat() or day_str > end_day.isoformat():
             continue
 
-        if verbose:
-            print(f"[daily_metrics] Assigning metrics for {day_str}")
+        logger.debug("assigning metrics for %s", day_str)
 
         results[day_str] = {
             "stress_high": item.get("stress_high"),
