@@ -127,9 +127,39 @@ pytest -m db                                      # DB tests (need daystar_test;
        `carryover_ids` index into it (no duplication / no drift). Resolution in
        React is one line. Escape hatch if it proves annoying in the UI: embed
        resolved objects and drop `all`.
-   - **Still open:** `timeseries.stress_bins` / `stress_summary` query tables
-     nothing populates (always empty) — drop from the contract or populate a
-     simple zone rollup from `oura_metrics`? (Discussing next.)
+   - **Stress Levels (3rd data source) — agreed design (not yet implemented):**
+     - **Source:** 15-min "Daytime Stress" zones are not in the Oura API; the
+       user OCRs app screenshots (OpenCV dots + tesseract for chart start/end)
+       into `backend/stresscharts/stress_zones_YYYY-MM-DD.csv` (`timestamp,zone`;
+       zones `stressed|engaged|relaxed|restored`). Ad-hoc/async, historical
+       backfill. The CSV *is* the assembled artifact — no API/assemble step.
+     - **Key fact:** a chart spans the 04:00 boundary (e.g. the 02-19 file runs
+       14:00 02-19 → 04:45 02-20), so one file feeds two circadian days and one
+       circadian day draws from two files. Bucket **per point** via
+       `core/circadian.find_circadian_day(ts, None)` (same rule as
+       `daily_hr_samples`), never per-chart.
+     - **Schema: one table, derive the rest.** New `stress_samples`
+       (`id, day, sample_ts, zone, source`, `UNIQUE(sample_ts)`), modeled on
+       `daily_hr_samples`. **Drop** the Nightstar trio `daily_stress` /
+       `daily_stress_bins` / `daily_stress_summary` (redundant raw-vs-bins +
+       renderer-coupled materialized bins/summary; one was already obsolete in
+       Nightstar).
+     - **Importer:** new single stage `daystar/importer/stress.py` (console
+       `daystar-import-stress`), reads the CSVs, follows `parse_pipeline_flags`.
+       **Idempotent additive upsert on `sample_ts`, last-wins**
+       (`ON DUPLICATE KEY UPDATE zone=VALUES(zone)`) — NO destructive
+       delete-by-day (a day spans two files), and last-wins resolves duplicate
+       OCR timestamps + re-OCR corrections. Reuse only Nightstar's per-point
+       split logic, not its code (it hardcodes root creds, materializes bins,
+       and deletes by day).
+     - **Bundle contract:** drop the always-empty `timeseries.stress_bins` /
+       `stress_summary`; add `timeseries.stress_samples` (raw points, like
+       `daily_hr_samples`) + derived `summary.stress`
+       (`{sample_count, zone_minutes:{…}, dominant_zone, transition_count,
+       coverage_minutes}`) computed in `summary.py`. Binning is a frontend
+       concern, never stored.
+     - Oura's own `oura_metrics.stress_high` / `recovery_high` are a separate
+       complementary signal and stay as-is.
 3. **Phase 8 — API groundwork** before the React/Vite frontend: FastAPI + Pydantic contract, a repository/query layer, and a pooled/request-scoped DB connection to replace the connection-per-query in `core/database.py`. The bundle builder is the first consumer that will benefit from that refactor; add a real injection seam there (today the only test seam is env vars).
 
 ## Gotchas / things to remember
