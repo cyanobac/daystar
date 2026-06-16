@@ -5,7 +5,7 @@ Provides timezone handling, timestamp normalization, and JSON serialization
 for datetime objects and time-series arrays from various health data sources.
 """
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional, Union
 from zoneinfo import ZoneInfo
 
@@ -163,6 +163,9 @@ def serialize_for_json(obj: Any) -> Any:
         return [serialize_for_json(v) for v in obj]
 
     if isinstance(obj, datetime):
+        return obj.isoformat()
+
+    if isinstance(obj, date):
         return obj.isoformat()
 
     return obj

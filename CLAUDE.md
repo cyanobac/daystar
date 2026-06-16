@@ -16,7 +16,8 @@ frontend yet.
 
 ## Pipeline architecture
 
-Data flows through two distinct stages, each a runnable module with its own CLI:
+Data currently flows through **three** stages, each a runnable module with its own
+CLI:
 
 The **Oura and Apple pipelines are fully decoupled** — each source has its own
 assemble and import entry point, writing to its own `backend/assemblies/<source>/`
@@ -40,14 +41,22 @@ directory. Run Oura daily (cheap API) and Apple every few days (manual export).
    - `apple.py` → `import_workouts`, `import_apple_metrics` (+ `daily_hr_samples`).
    - `--force` deletes existing rows before re-inserting.
 
-All four CLIs share the same argument shape (`core/cli_helpers.py:parse_pipeline_flags`):
+3. **Bundler** (`daystar/bundler/`) — reads the imported DB state and writes one
+   semantic JSON bundle per circadian day to `backend/bundles/bundle_YYYY-MM-DD.json`.
+   - `build.py` (`build_bundle`) → cross-source day payload with semantic events,
+     per-source metrics, stress/day-HR timeseries, and summary metadata.
+   - `runner.py` → CLI scaffolding mirroring the assembler/importer flags.
+   - This is the contract layer meant to feed the future API/frontend; it should
+     stay timestamp-based and avoid old TUI bin/renderer assumptions.
+
+All current CLIs share the same flag shape (`core/cli_helpers.py:parse_pipeline_flags`):
 `[--force] [--summary] [--dry-run] [--verbose] [START [END [PATH]]]` (Oura takes no
-PATH). With no dates they default to today; one date means a single day; `END` is
-inclusive.
+PATH, and the bundler uses `OUTDIR` instead of a source path). With no dates they
+default to today; one date means a single day; `END` is inclusive.
 
 `daystar/core/` holds shared infrastructure: `database.py` (MariaDB connection +
 `db_query`/`db_insert`/`db_execute` helpers), `circadian.py`, `cli_helpers.py`,
-`paths.py` (`assemblies_dir`), and `logging_setup.py`.
+`paths.py` (`assemblies_dir`, `bundles_dir`), and `logging_setup.py`.
 
 ## The circadian day (central design concept)
 
@@ -82,6 +91,10 @@ python -m daystar.assembler.apple --dry-run --verbose 2026-02-10 2026-02-13
 python -m daystar.importer.oura --force 2026-02-14
 python -m daystar.importer.apple --force 2026-02-14
 
+# Stage 3: build semantic per-day bundles from the DB
+python -m daystar.bundler.build --summary 2026-02-27
+python -m daystar.bundler.build --force 2026-02-26 2026-02-28
+
 # Tests (run from backend/, venv active)
 pytest                 # fast offline unit tests (default; DB tests deselected)
 pytest -m db           # DB integration tests (auto-skip if daystar_test absent)
@@ -89,8 +102,9 @@ pytest -m db           # DB integration tests (auto-skip if daystar_test absent)
 
 Dependencies and console-script entry points (`daystar-assemble-oura`,
 `daystar-assemble-apple`, `daystar-import-oura`, `daystar-import-apple`,
-`daystar-apply-schema`) are declared in `backend/pyproject.toml`; `requirements.txt`
-is a legacy pinned freeze. No linter or formatter is configured yet.
+`daystar-build-bundle`, `daystar-apply-schema`) are declared in
+`backend/pyproject.toml`; `requirements.txt` is a legacy pinned freeze. No linter
+or formatter is configured yet.
 
 **Tests** (pytest, config in `backend/pyproject.toml`) live in `backend/tests/`
 mirroring the package layout. Offline unit tests run by default; DB tests are
@@ -121,6 +135,9 @@ unit job and a DB job with a MariaDB service.
   second-pass stats (z/mean7/std7), which is created but not yet populated. These
   replaced the old monolithic `daily_metrics` table. `daily_hr_samples` holds raw
   Apple HR samples.
+- **Bundles are DB-derived artifacts**: `backend/bundles/` holds per-day
+  cross-source JSON payloads built from the imported tables. Keep this contract
+  semantic and timestamp-based; do not reintroduce pre-rendered TUI/chart shapes.
 - **Oura API quirks** (see `docs/api-notes/oura.md`): Oura uses its own 6 PM
   "sleep day" rule, returns naps alongside primary sleep on the same `day`, and
   treats `end_date` as effectively exclusive — code must compensate.

@@ -25,6 +25,7 @@ daystar-assemble-oura = "daystar.assembler.oura:main"
 daystar-assemble-apple = "daystar.assembler.apple:main"
 daystar-import-oura = "daystar.importer.oura:main"
 daystar-import-apple = "daystar.importer.apple:main"
+daystar-build-bundle = "daystar.bundler.build:main"
 daystar-apply-schema = "daystar.tools.apply_schema:main"
 
 [tool.setuptools.packages.find]

@@ -8,11 +8,14 @@ left off and what's next" note.
 
 ## Status
 
-Phases 1–5 complete; Phase 6 (tests + CI) started. Both Oura and Apple
+Phases 1–5 (and 7) complete; Phase 6 (tests + CI) started. Both Oura and Apple
 pipelines are decoupled and verified end-to-end against the dev DB with real
-data. The codebase is the `daystar` package under `backend/`.
+data. A **Phase 7 bundler** now builds semantic per-day JSON bundles from
+the imported DB state -- intended to be ingested by a future renderer. 
+The codebase is the `daystar` package under `backend/`.
 
 ### Commits this rebuild (newest first)
+- `       ` Phase 7 — initial bundler adaptation from Nightstar.
 - `b303526` Phase 6 starter — pytest scaffold + CI; made schema.sql database-agnostic
 - `ff1036c` Phase 5 — pruned dead Nightstar relic modules/functions
 - `93fa58a` Phase 4B — decoupled Oura/Apple into per-source pipelines
@@ -29,6 +32,8 @@ python -m daystar.assembler.oura --force <DAY>    # -> assemblies/oura/
 python -m daystar.importer.oura  --force <DAY>    # -> DB (sleeps, sessions, oura_metrics)
 python -m daystar.assembler.apple --force <DAY>   # -> assemblies/apple/ (needs files in workouts/)
 python -m daystar.importer.apple  --force <DAY>   # -> DB (workouts, apple_metrics, daily_hr_samples)
+python -m daystar.bundler.build --summary <DAY>   # -> bundles/bundle_<DAY>.json
+python -m daystar.bundler.build --force <START> <END>
 python -m daystar.tools.apply_schema              # apply schema.sql to the configured DB
 pytest                                            # offline unit tests
 pytest -m db                                      # DB tests (need daystar_test; auto-skip otherwise)
@@ -41,6 +46,7 @@ pytest -m db                                      # DB tests (need daystar_test;
 - `daystar_dev` is the dev DB; **`daystar_test`** is provisioned on the same docker MariaDB for DB tests (daystar_user granted). `conftest.py` forces `MARIADB_DATABASE=daystar_test` so tests can't touch dev data.
 - Commit attribution is disabled (`includeCoAuthoredBy: false` in user settings) — keep commits free of Co-Authored-By / "Generated with" trailers.
 - A real Apple export exists at `backend/workouts/workouts_2025-03-25.json` (and other 2025 days) for exercising the Apple pipeline.
+- `2026-02-27` is the current canonical bundle-validation day: it has both Oura and Apple data and is the best live sample for inspecting bundle shape.
 
 ## What's next (prioritized)
 
@@ -48,13 +54,15 @@ pytest -m db                                      # DB tests (need daystar_test;
    - `common.to_naive_local` / `normalize_daily_hr_block` (timestamp + HR-sample circadian bucketing).
    - `metrics_helpers` per-source builders and `import_oura_metrics` / `import_apple_metrics` upsert idempotency (use `db_cursor`).
    - Capture a golden Oura API response + the Apple `workouts_2025-03-25.json` into `tests/fixtures/` to back assembler-level tests.
+   - Add bundler-specific tests around query shaping / contract evolution as the bundle gets richer.
    - Consider adding a linter/formatter (ruff) — none configured yet.
-2. **Phase 7 — API groundwork** before the React/Vite frontend: FastAPI + Pydantic contract, a repository/query layer, and a pooled/request-scoped DB connection to replace the connection-per-query in `core/database.py`. The current tests are what will make that connection-layer refactor safe; add a real injection seam there (today the only test seam is env vars).
-3. **Deferred — `derived_metrics` second pass**: compute z-scores + 7-day rolling mean/std across `oura_metrics` + `apple_metrics` into the (currently empty) `derived_metrics` table. Aspirational; revisit once there's more data and the frontend is up. Open questions: handling windows with missing days; whether it's a third "compute" step run after both imports.
+2. **Phase 7 — bundle contract hardening**: refine which event/series fields belong in the canonical day bundle, decide whether to expose merged HR/HRV traces in addition to source-native arrays, and add a golden bundle fixture for `2026-02-27` once the shape settles.
+3. **Phase 8 — API groundwork** before the React/Vite frontend: FastAPI + Pydantic contract, a repository/query layer, and a pooled/request-scoped DB connection to replace the connection-per-query in `core/database.py`. The bundle builder is the first consumer that will benefit from that refactor; add a real injection seam there (today the only test seam is env vars).
 
 ## Gotchas / things to remember
 
 - `schema.sql` is now **database-agnostic** (no `CREATE DATABASE`/`USE`) — the connection selects the DB. Don't reintroduce a hardcoded `USE`.
 - Circadian day = 04:00→04:00. Sleep keyed by **wake** time, sessions/workouts by **start** time (`core/circadian.py`). Every event table has a denormalized `day DATE`.
 - `fetch_sleep`/`fetch_sessions` results dicts span `start … end+1` (crossover day); keep guards and dict init in sync (Phase 2 off-by-one, now covered by a test).
+- Bundles live in `backend/bundles/`. They are DB-derived, cross-source artifacts and should stay semantic/timestamp-based rather than renderer-specific.
 - First GitHub Actions run: confirm the MariaDB **service container comes up healthy** and the `db` job's env creds match what `conftest` expects.

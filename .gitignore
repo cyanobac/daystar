@@ -1,5 +1,6 @@
 .env
 assemblies/
+bundles/
 workouts/
 .venv/
 
@@ -9,3 +10,4 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+/from_nightstar/
