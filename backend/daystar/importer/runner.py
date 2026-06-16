@@ -10,8 +10,8 @@ import json
 import logging
 import os
 import sys
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
-from typing import Callable, List, Sequence
 
 from daystar.core.cli_helpers import parse_pipeline_flags, parse_zero_one_two_day_args
 from daystar.core.database import get_connection
@@ -21,7 +21,7 @@ from daystar.core.paths import assemblies_dir
 logger = logging.getLogger(__name__)
 
 
-def _day_paths(start_day, end_day, base_dir: str) -> List[str]:
+def _day_paths(start_day, end_day, base_dir: str) -> list[str]:
     paths = []
     day = start_day
     while day <= end_day:
@@ -97,7 +97,7 @@ def run_importer(
                 logger.error("file not found: %s", json_path)
                 continue
 
-            with open(json_path, "r") as f:
+            with open(json_path) as f:
                 payload = json.load(f)
 
             day = _parse_day(payload)

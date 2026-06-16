@@ -1,9 +1,11 @@
 # config.py
 import os
+
 from dotenv import load_dotenv
 
 # Load the .env file once at the application entry point
 load_dotenv()
+
 
 class Config:
     """Centralized configuration object."""
@@ -16,6 +18,7 @@ class Config:
     OURA_TOKEN = os.getenv("OURA_TOKEN")
     DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "t")
     LOCAL_TZ = os.getenv("LOCAL_TZ")
+
 
 # Instantiate it so other modules can import the object directly
 settings = Config()

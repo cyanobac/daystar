@@ -31,6 +31,7 @@ def load_fixture(*parts):
 # Imports of daystar/mariadb are deferred into the fixtures so collecting the
 # offline unit suite never requires a database or driver connectivity.
 
+
 @pytest.fixture(scope="session")
 def _db_ready():
     """Ensure daystar_test exists with the current schema, else skip db tests."""

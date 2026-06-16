@@ -33,7 +33,9 @@ def _is_coffee_event(event: dict) -> bool:
     return event.get("food", {}).get("id") == 1 or food_name == "coffee" or food_type == "coffee"
 
 
-def _sources_present(*, sleeps, sessions, workouts, oura_metrics, apple_metrics, daily_hr_samples, stress_samples) -> dict[str, bool]:
+def _sources_present(
+    *, sleeps, sessions, workouts, oura_metrics, apple_metrics, daily_hr_samples, stress_samples
+) -> dict[str, bool]:
     return {
         "oura": bool(sleeps or sessions or oura_metrics),
         "apple": bool(workouts or apple_metrics or daily_hr_samples),
@@ -48,19 +50,38 @@ def build_bundle(day: date | datetime | str) -> Bundle:
 
     logger.debug("building bundle for %s (%s -> %s)", day_value, day_start, day_end)
 
-    sleeps = [normalize.normalize_sleep(row) for row in queries.fetch_sleeps_for_window(day_start, day_end)]
-    sessions = [normalize.normalize_session(row) for row in queries.fetch_sessions_for_window(day_start, day_end)]
-    workouts = [normalize.normalize_workout(row) for row in queries.fetch_workouts_for_window(day_start, day_end)]
-    food_events = [normalize.normalize_food_event(row) for row in queries.fetch_food_events_for_window(day_start, day_end)]
-    notes = [normalize.normalize_note(row) for row in queries.fetch_notes_for_window(day_start, day_end)]
-    work_sessions = [normalize.normalize_work_session(row) for row in queries.fetch_work_sessions_for_window(day_start, day_end)]
+    sleeps = [
+        normalize.normalize_sleep(row)
+        for row in queries.fetch_sleeps_for_window(day_start, day_end)
+    ]
+    sessions = [
+        normalize.normalize_session(row)
+        for row in queries.fetch_sessions_for_window(day_start, day_end)
+    ]
+    workouts = [
+        normalize.normalize_workout(row)
+        for row in queries.fetch_workouts_for_window(day_start, day_end)
+    ]
+    food_events = [
+        normalize.normalize_food_event(row)
+        for row in queries.fetch_food_events_for_window(day_start, day_end)
+    ]
+    notes = [
+        normalize.normalize_note(row) for row in queries.fetch_notes_for_window(day_start, day_end)
+    ]
+    work_sessions = [
+        normalize.normalize_work_session(row)
+        for row in queries.fetch_work_sessions_for_window(day_start, day_end)
+    ]
 
     meals = [event for event in food_events if not _is_coffee_event(event)]
     coffee = [event for event in food_events if _is_coffee_event(event)]
 
     oura_metrics = normalize.normalize_metrics_row(queries.fetch_oura_metrics_for_day(day_value))
     apple_metrics = normalize.normalize_metrics_row(queries.fetch_apple_metrics_for_day(day_value))
-    derived_metrics = normalize.normalize_metrics_row(queries.fetch_derived_metrics_for_day(day_value))
+    derived_metrics = normalize.normalize_metrics_row(
+        queries.fetch_derived_metrics_for_day(day_value)
+    )
     daily_hr_samples = [
         normalize.normalize_daily_hr_sample(row)
         for row in queries.fetch_daily_hr_samples_for_day(day_value)

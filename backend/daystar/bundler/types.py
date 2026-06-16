@@ -1,6 +1,6 @@
 """Shared type aliases for bundle construction."""
 
-from typing import Any, TypeAlias
+from typing import Any
 
-Bundle: TypeAlias = dict[str, Any]
-BundleMap: TypeAlias = dict[str, Bundle]
+type Bundle = dict[str, Any]
+type BundleMap = dict[str, Bundle]

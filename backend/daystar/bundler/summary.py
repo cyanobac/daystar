@@ -39,7 +39,7 @@ def build_stress_summary(stress_samples: list[dict[str, Any]]) -> dict[str, Any]
     changes between chronologically consecutive samples (the query orders by
     timestamp); gaps between samples are not bridged.
     """
-    zone_minutes = {zone: 0 for zone in STRESS_ZONES}
+    zone_minutes = dict.fromkeys(STRESS_ZONES, 0)
     transitions = 0
     prev_zone = None
 
@@ -169,7 +169,11 @@ def classify_sleep_periods(
 def build_summary(bundle: dict[str, Any]) -> dict[str, Any]:
     sleeps_by_id = {sleep["id"]: sleep for sleep in bundle["sleep"]["all"]}
     primary_sleep = sleeps_by_id.get(bundle["sleep"]["primary_id"])
-    naps = [sleeps_by_id[sleep_id] for sleep_id in bundle["sleep"]["nap_ids"] if sleep_id in sleeps_by_id]
+    naps = [
+        sleeps_by_id[sleep_id]
+        for sleep_id in bundle["sleep"]["nap_ids"]
+        if sleep_id in sleeps_by_id
+    ]
     workouts = bundle["workouts"]
     sessions = bundle["sessions"]
     work_sessions = bundle["work"]

@@ -38,8 +38,12 @@ def test_upsert_inserts_and_is_idempotent(db_cursor):
 
 def test_upsert_is_last_wins_on_zone(db_cursor):
     ts = datetime(2026, 2, 19, 22, 45)
-    upsert_stress_samples(db_cursor, [{"day": date(2026, 2, 19), "sample_ts": ts, "zone": "relaxed"}])
-    upsert_stress_samples(db_cursor, [{"day": date(2026, 2, 19), "sample_ts": ts, "zone": "engaged"}])
+    upsert_stress_samples(
+        db_cursor, [{"day": date(2026, 2, 19), "sample_ts": ts, "zone": "relaxed"}]
+    )
+    upsert_stress_samples(
+        db_cursor, [{"day": date(2026, 2, 19), "sample_ts": ts, "zone": "engaged"}]
+    )
 
     assert _count(db_cursor, date(2026, 2, 19)) == 1
     assert _zone_at(db_cursor, ts) == "engaged"
@@ -61,8 +65,12 @@ def test_upsert_splits_one_batch_across_circadian_days(db_cursor):
 def test_upsert_additive_across_overlapping_files(db_cursor):
     # File A contributes 02-20's pre-dawn tail; File B contributes 02-20's body.
     # Re-importing A must not wipe B's contribution (no destructive day-delete).
-    file_a = [{"day": date(2026, 2, 20), "sample_ts": datetime(2026, 2, 20, 3, 45), "zone": "relaxed"}]
-    file_b = [{"day": date(2026, 2, 20), "sample_ts": datetime(2026, 2, 20, 14, 0), "zone": "engaged"}]
+    file_a = [
+        {"day": date(2026, 2, 20), "sample_ts": datetime(2026, 2, 20, 3, 45), "zone": "relaxed"}
+    ]
+    file_b = [
+        {"day": date(2026, 2, 20), "sample_ts": datetime(2026, 2, 20, 14, 0), "zone": "engaged"}
+    ]
 
     upsert_stress_samples(db_cursor, file_a)
     upsert_stress_samples(db_cursor, file_b)

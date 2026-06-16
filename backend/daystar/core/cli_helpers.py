@@ -3,9 +3,8 @@
 """Shared CLI helpers for day-based pipeline entry points."""
 
 import sys
+from collections.abc import Sequence
 from datetime import date, datetime
-from typing import Sequence, Tuple
-
 
 _PIPELINE_FLAGS = {
     "--force": "force",
@@ -16,7 +15,7 @@ _PIPELINE_FLAGS = {
 }
 
 
-def parse_pipeline_flags(argv: Sequence[str]) -> Tuple[dict, list]:
+def parse_pipeline_flags(argv: Sequence[str]) -> tuple[dict, list]:
     """Parse leading pipeline flags, returning (flags, remaining positional args).
 
     Recognizes --force/-f, --summary, --dry-run, --verbose. Stops at the first
@@ -48,7 +47,7 @@ def parse_day_pair(
     end_value: str = None,
     start_name: str = "start_date",
     end_name: str = "end_date",
-) -> Tuple[date, date]:
+) -> tuple[date, date]:
     """Parse start/end YYYY-MM-DD values, allowing end to be omitted."""
     start_day = parse_day_arg(start_value, start_name)
     end_day = start_day if end_value is None else parse_day_arg(end_value, end_name)
@@ -64,7 +63,7 @@ def parse_zero_one_two_day_args(
     second_value: str = None,
     start_name: str = "start_date",
     end_name: str = "end_date",
-) -> Tuple[date, date]:
+) -> tuple[date, date]:
     """Parse optional date arguments where 0/1/2 values are allowed.
 
     0 values -> (today, today)

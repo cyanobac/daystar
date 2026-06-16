@@ -6,10 +6,12 @@ No SQL, no DB writes, no side effects.
 """
 
 from datetime import datetime
-from daystar.core.circadian import find_circadian_day
 
 from daystar.config import settings
+from daystar.core.circadian import find_circadian_day
+
 DEBUG = settings.DEBUG
+
 
 # ------------------------------------------------------------
 # OURA DAILY STRESS
@@ -21,6 +23,7 @@ def extract_oura_stress(payload):
         "recovery_high": rec.get("recovery_high"),
         "sr_summary": rec.get("sr_summary"),
     }
+
 
 # ------------------------------------------------------------
 # OURA READINESS
@@ -41,6 +44,7 @@ def extract_oura_readiness(payload):
         "temperature_deviation": r.get("temperature_deviation"),
         "temperature_trend_deviation": r.get("temperature_trend_deviation"),
     }
+
 
 # ------------------------------------------------------------
 # NIGHTLY SLEEP AGGREGATES (Oura sleep)
@@ -63,6 +67,7 @@ def extract_sleep_aggregates(payload):
         "nightly_respiratory_rate": main.get("respiratory_rate"),
     }
 
+
 # ------------------------------------------------------------
 # APPLE LONG-TERM PHYSIOLOGY (from workout context)
 # ------------------------------------------------------------
@@ -75,6 +80,7 @@ def extract_apple_context(payload):
         "apple_walking_hr": ctx.get("apple_walking_hr"),
         "apple_cardio_recovery": ctx.get("apple_cardio_recovery"),
     }
+
 
 # ------------------------------------------------------------
 # APPLE DAILY HR AGGREGATES (from daily_hr block)
@@ -130,7 +136,6 @@ def parse_any_timestamp(ts):
     raise ValueError(f"Unrecognized timestamp format: {ts}")
 
 
-
 def extract_daily_hr_samples(payload, _calendar_day):
     """
     Convert Apple daily_hr samples into DB-ready rows:
@@ -161,12 +166,14 @@ def extract_daily_hr_samples(payload, _calendar_day):
         # Normalize bpm
         bpm_int = int(round(bpm))
 
-        out.append({
-            "day": circadian_day,     # <-- circadian day, not calendar day
-            "sample_ts": dt,
-            "bpm": bpm_int,
-            "source": "apple_daily",
-        })
+        out.append(
+            {
+                "day": circadian_day,  # <-- circadian day, not calendar day
+                "sample_ts": dt,
+                "bpm": bpm_int,
+                "source": "apple_daily",
+            }
+        )
 
     return out
 

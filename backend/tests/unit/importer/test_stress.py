@@ -23,12 +23,14 @@ def test_parse_buckets_across_the_0400_boundary(tmp_path):
     path = _write_csv(
         tmp_path,
         "stress_zones_2026-02-19.csv",
-        "\n".join([
-            "2026-02-19 14:00:00,engaged",
-            "2026-02-20 03:45:00,relaxed",   # before 04:00 -> circadian day 02-19
-            "2026-02-20 04:00:00,restored",  # 04:00 -> circadian day 02-20
-            "2026-02-20 04:30:00,relaxed",   # circadian day 02-20
-        ]),
+        "\n".join(
+            [
+                "2026-02-19 14:00:00,engaged",
+                "2026-02-20 03:45:00,relaxed",  # before 04:00 -> circadian day 02-19
+                "2026-02-20 04:00:00,restored",  # 04:00 -> circadian day 02-20
+                "2026-02-20 04:30:00,relaxed",  # circadian day 02-20
+            ]
+        ),
     )
 
     samples = parse_stress_csv(path)
@@ -47,14 +49,16 @@ def test_parse_skips_invalid_zone_and_timestamp(tmp_path):
     path = _write_csv(
         tmp_path,
         "stress_zones_2026-02-19.csv",
-        "\n".join([
-            "2026-02-19 14:00:00,engaged",
-            "2026-02-19 14:15:00,boguszone",   # unknown zone -> skipped
-            "not-a-timestamp,relaxed",          # unparseable -> skipped
-            "2026-02-19 14:30:00,",             # missing zone -> skipped
-            ",relaxed",                          # missing ts -> skipped
-            "2026-02-19 14:45:00,RESTORED",      # case-insensitive zone -> kept
-        ]),
+        "\n".join(
+            [
+                "2026-02-19 14:00:00,engaged",
+                "2026-02-19 14:15:00,boguszone",  # unknown zone -> skipped
+                "not-a-timestamp,relaxed",  # unparseable -> skipped
+                "2026-02-19 14:30:00,",  # missing zone -> skipped
+                ",relaxed",  # missing ts -> skipped
+                "2026-02-19 14:45:00,RESTORED",  # case-insensitive zone -> kept
+            ]
+        ),
     )
 
     samples = parse_stress_csv(path)
@@ -68,10 +72,12 @@ def test_parse_keeps_duplicate_timestamps(tmp_path):
     path = _write_csv(
         tmp_path,
         "stress_zones_2026-02-19.csv",
-        "\n".join([
-            "2026-02-19 22:45:00,relaxed",
-            "2026-02-19 22:45:00,engaged",
-        ]),
+        "\n".join(
+            [
+                "2026-02-19 22:45:00,relaxed",
+                "2026-02-19 22:45:00,engaged",
+            ]
+        ),
     )
 
     samples = parse_stress_csv(path)
@@ -80,4 +86,6 @@ def test_parse_keeps_duplicate_timestamps(tmp_path):
 
 
 def test_csv_path_for_day():
-    assert csv_path_for_day(date(2026, 2, 19), "/charts").endswith("/charts/stress_zones_2026-02-19.csv")
+    assert csv_path_for_day(date(2026, 2, 19), "/charts").endswith(
+        "/charts/stress_zones_2026-02-19.csv"
+    )

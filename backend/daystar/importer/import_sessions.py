@@ -2,6 +2,7 @@
 """
 importer/import_sessions.py
 """
+
 import json
 import logging
 
@@ -21,7 +22,8 @@ def import_sessions(cursor, day, payload, do_delete=False):
     count = 0
 
     for rec in records:
-        cursor.execute("""
+        cursor.execute(
+            """
             INSERT IGNORE INTO sessions (
                 day,
                 session_id,
@@ -36,20 +38,22 @@ def import_sessions(cursor, day, payload, do_delete=False):
                 hrv_array,
                 motion_array
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            day,
-            rec["session_id"],
-            rec.get("session_type"),
-            rec["start_ts"],          # already ISO string
-            rec["end_ts"],            # already ISO string
-            rec.get("lowest_hr"),
-            rec.get("avg_hr"),
-            rec.get("avg_hrv"),
-            rec.get("mood"),
-            json.dumps(rec.get("hr")),
-            json.dumps(rec.get("hrv")),
-            json.dumps(rec.get("motion")),
-        ))
+        """,
+            (
+                day,
+                rec["session_id"],
+                rec.get("session_type"),
+                rec["start_ts"],  # already ISO string
+                rec["end_ts"],  # already ISO string
+                rec.get("lowest_hr"),
+                rec.get("avg_hr"),
+                rec.get("avg_hrv"),
+                rec.get("mood"),
+                json.dumps(rec.get("hr")),
+                json.dumps(rec.get("hrv")),
+                json.dumps(rec.get("motion")),
+            ),
+        )
 
         count += 1
 

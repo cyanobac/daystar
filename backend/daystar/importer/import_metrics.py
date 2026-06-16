@@ -9,11 +9,12 @@ Per-source daily-metrics importers:
 derived_metrics (the z/mean7/std7 cross-source second pass) is populated by a
 later step and is not written here.
 """
+
 import logging
 
 from daystar.importer.metrics_helpers import (
-    build_oura_metrics_row,
     build_apple_metrics_row,
+    build_oura_metrics_row,
     extract_daily_hr_samples,
 )
 
@@ -81,7 +82,7 @@ def import_apple_metrics(cursor, day, payload, do_delete=False):
             INSERT INTO daily_hr_samples (day, sample_ts, bpm, source)
             VALUES (?, ?, ?, ?)
             """,
-            [(s["day"], s["sample_ts"], int(round(s["bpm"])), s["source"]) for s in samples]
+            [(s["day"], s["sample_ts"], int(round(s["bpm"])), s["source"]) for s in samples],
         )
     else:
         logger.debug("no daily HR samples for %s", day)

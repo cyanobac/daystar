@@ -13,7 +13,10 @@ from daystar.bundler import queries
 
 
 def test_decode_jsonish_parses_json_text_but_passes_through_objects():
-    assert queries._decode_jsonish('{"interval": 5.0, "items": [1, 2]}') == {"interval": 5.0, "items": [1, 2]}
+    assert queries._decode_jsonish('{"interval": 5.0, "items": [1, 2]}') == {
+        "interval": 5.0,
+        "items": [1, 2],
+    }
     assert queries._decode_jsonish({"already": "dict"}) == {"already": "dict"}
     assert queries._decode_jsonish(None) is None
 
@@ -31,7 +34,9 @@ def test_fetch_sleeps_decodes_all_series_including_motion_and_stages(monkeypatch
     }
     monkeypatch.setattr(queries, "db_query", lambda *a, **k: [dict(row)])
 
-    [out] = queries.fetch_sleeps_for_window(datetime(2026, 2, 26, 4, 0), datetime(2026, 2, 27, 4, 0))
+    [out] = queries.fetch_sleeps_for_window(
+        datetime(2026, 2, 26, 4, 0), datetime(2026, 2, 27, 4, 0)
+    )
 
     # The old regression is gone: motion is a decoded series, not a giant int.
     assert isinstance(out["motion_array"], dict)
@@ -53,7 +58,9 @@ def test_fetch_sessions_still_decodes_json_motion(monkeypatch):
     }
     monkeypatch.setattr(queries, "db_query", lambda *a, **k: [dict(row)])
 
-    [out] = queries.fetch_sessions_for_window(datetime(2026, 2, 26, 4, 0), datetime(2026, 2, 27, 4, 0))
+    [out] = queries.fetch_sessions_for_window(
+        datetime(2026, 2, 26, 4, 0), datetime(2026, 2, 27, 4, 0)
+    )
 
     assert isinstance(out["motion_array"], dict)
     assert out["motion_array"]["items"] == [0, 49, 47]

@@ -48,12 +48,14 @@ def test_fetch_sleep_result_keys_span_start_through_crossover(monkeypatch):
 
 def test_fetch_sessions_keeps_crossover_day_record(monkeypatch):
     start = end = date(2026, 2, 18)
-    records = [{
-        "id": "late-session",
-        "start_datetime": "2026-02-19T05:00:00",  # starts after 04:00 on end + 1
-        "end_datetime": "2026-02-19T05:20:00",
-        "type": "meditation",
-    }]
+    records = [
+        {
+            "id": "late-session",
+            "start_datetime": "2026-02-19T05:00:00",  # starts after 04:00 on end + 1
+            "end_datetime": "2026-02-19T05:20:00",
+            "type": "meditation",
+        }
+    ]
     monkeypatch.setattr(fetch_oura, "fetch_oura_range", lambda *a, **k: {"data": records})
 
     result = fetch_oura.fetch_sessions(start, end)

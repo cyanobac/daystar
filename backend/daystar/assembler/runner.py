@@ -10,7 +10,7 @@ import json
 import logging
 import os
 import sys
-from typing import Callable, Dict
+from collections.abc import Callable
 
 from daystar.assembler.common import serialize_for_json
 from daystar.core.cli_helpers import parse_pipeline_flags, parse_zero_one_two_day_args
@@ -20,7 +20,7 @@ from daystar.core.paths import assemblies_dir
 logger = logging.getLogger(__name__)
 
 
-def _field_parts(payload: Dict) -> str:
+def _field_parts(payload: dict) -> str:
     """Render per-field counts for a payload (lists -> count, else has/no)."""
     parts = []
     for key, value in payload.items():
@@ -33,13 +33,13 @@ def _field_parts(payload: Dict) -> str:
     return ", ".join(parts)
 
 
-def print_summary(day_payloads: Dict[str, Dict]) -> None:
+def print_summary(day_payloads: dict[str, dict]) -> None:
     print("\n=== Summary ===")
     for day_str, payload in sorted(day_payloads.items()):
         print(f"  {day_str}: {_field_parts(payload)}")
 
 
-def print_dry_run(day_payloads: Dict[str, Dict], output_dir: str) -> None:
+def print_dry_run(day_payloads: dict[str, dict], output_dir: str) -> None:
     print("\n=== Dry Run - No Files Written ===")
     print(f"Output directory: {output_dir}\n")
     for day_str, payload in sorted(day_payloads.items()):
@@ -49,7 +49,7 @@ def print_dry_run(day_payloads: Dict[str, Dict], output_dir: str) -> None:
         print(f"    would write {out_path} ({size:,} bytes)\n")
 
 
-def write_payloads(day_payloads: Dict[str, Dict], output_dir: str, force: bool = False) -> None:
+def write_payloads(day_payloads: dict[str, dict], output_dir: str, force: bool = False) -> None:
     os.makedirs(output_dir, exist_ok=True)
     for day_str, payload in sorted(day_payloads.items()):
         out_path = os.path.join(output_dir, f"day_{day_str}.json")
@@ -65,7 +65,7 @@ def run_assembler(
     argv,
     *,
     source: str,
-    assemble_fn: Callable[..., Dict[str, Dict]],
+    assemble_fn: Callable[..., dict[str, dict]],
     usage: str,
     accepts_path: bool = False,
     default_path: str = None,

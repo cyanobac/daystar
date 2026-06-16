@@ -6,7 +6,7 @@ import json
 import logging
 import os
 import sys
-from typing import Callable
+from collections.abc import Callable
 
 from daystar.assembler.common import serialize_for_json
 from daystar.bundler.types import BundleMap
@@ -20,15 +20,19 @@ logger = logging.getLogger(__name__)
 def _summary_parts(bundle: dict) -> str:
     sleep_summary = bundle["summary"]["sleep"]
     physiology = bundle["summary"]["physiology"]
-    return ", ".join([
-        f"{len(bundle['sleep']['all'])} sleep periods",
-        f"{len(bundle['sessions'])} sessions",
-        f"{len(bundle['workouts'])} workouts",
-        f"{len(bundle['meals'])} meals",
-        f"{len(bundle['coffee'])} coffee",
-        f"{physiology['daily_hr_sample_count']} HR samples",
-        f"primary sleep {sleep_summary['primary_minutes']} min" if sleep_summary["primary_minutes"] is not None else "no primary sleep",
-    ])
+    return ", ".join(
+        [
+            f"{len(bundle['sleep']['all'])} sleep periods",
+            f"{len(bundle['sessions'])} sessions",
+            f"{len(bundle['workouts'])} workouts",
+            f"{len(bundle['meals'])} meals",
+            f"{len(bundle['coffee'])} coffee",
+            f"{physiology['daily_hr_sample_count']} HR samples",
+            f"primary sleep {sleep_summary['primary_minutes']} min"
+            if sleep_summary["primary_minutes"] is not None
+            else "no primary sleep",
+        ]
+    )
 
 
 def print_summary(day_bundles: BundleMap) -> None:

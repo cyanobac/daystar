@@ -12,8 +12,8 @@ defaults to today; END is inclusive.
 
 import sys
 
-from daystar.importer.import_workouts import import_workouts
 from daystar.importer.import_metrics import import_apple_metrics
+from daystar.importer.import_workouts import import_workouts
 from daystar.importer.runner import run_importer
 
 

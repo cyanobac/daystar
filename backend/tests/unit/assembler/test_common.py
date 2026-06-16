@@ -4,9 +4,7 @@ LOCAL_TZ is America/Phoenix, a fixed UTC-7 zone with no DST, so every
 conversion in here is deterministic regardless of the machine's clock.
 """
 
-from datetime import datetime, timezone
-
-import pytest
+from datetime import UTC, datetime
 
 from daystar.assembler import common
 from daystar.assembler.common import (
@@ -17,8 +15,8 @@ from daystar.assembler.common import (
     to_naive_local,
 )
 
-
 # --- to_naive_local --------------------------------------------------------
+
 
 def test_string_with_phoenix_offset_keeps_wall_time():
     # -07:00 is Phoenix's own offset, so the wall-clock time is preserved.
@@ -30,7 +28,7 @@ def test_string_in_utc_is_shifted_back_seven_hours():
 
 
 def test_aware_datetime_is_converted_to_local():
-    aware = datetime(2026, 2, 12, 12, 8, 2, tzinfo=timezone.utc)
+    aware = datetime(2026, 2, 12, 12, 8, 2, tzinfo=UTC)
     assert to_naive_local(aware) == datetime(2026, 2, 12, 5, 8, 2)
 
 
@@ -41,7 +39,7 @@ def test_naive_datetime_is_assumed_local_and_unchanged():
 
 
 def test_unix_timestamp_is_interpreted_in_local_zone():
-    instant = datetime(2026, 2, 12, 12, 8, 2, tzinfo=timezone.utc)
+    instant = datetime(2026, 2, 12, 12, 8, 2, tzinfo=UTC)
     assert to_naive_local(instant.timestamp()) == datetime(2026, 2, 12, 5, 8, 2)
 
 
@@ -50,6 +48,7 @@ def test_result_is_always_naive():
 
 
 # --- normalize_timeseries_array --------------------------------------------
+
 
 def test_normalize_timeseries_converts_only_the_timestamp():
     arr = {"interval": 5.0, "items": [1, 2, 3], "timestamp": "2026-02-12T12:08:02+00:00"}
@@ -72,6 +71,7 @@ def test_normalize_timeseries_without_timestamp_is_untouched():
 
 # --- normalize_hr_array ----------------------------------------------------
 
+
 def test_normalize_hr_array_dict_is_treated_as_timeseries():
     arr = {"interval": 5.0, "items": [60], "timestamp": "2026-02-12T12:08:02+00:00"}
     out = normalize_hr_array(arr)
@@ -79,7 +79,7 @@ def test_normalize_hr_array_dict_is_treated_as_timeseries():
 
 
 def test_normalize_hr_array_unix_list_converts_each_element():
-    ts = datetime(2026, 2, 12, 12, 8, 2, tzinfo=timezone.utc).timestamp()
+    ts = datetime(2026, 2, 12, 12, 8, 2, tzinfo=UTC).timestamp()
     out = normalize_hr_array([ts], is_unix_list=True)
     assert out == [datetime(2026, 2, 12, 5, 8, 2)]
 
@@ -93,6 +93,7 @@ def test_normalize_hr_array_none_passthrough():
 
 
 # --- normalize_daily_hr_block ----------------------------------------------
+
 
 def test_normalize_daily_hr_block_none_returns_none():
     assert normalize_daily_hr_block(None) is None
@@ -134,6 +135,7 @@ def test_normalize_daily_hr_block_drops_samples_missing_ts_or_bpm():
 
 
 # --- serialize_for_json ----------------------------------------------------
+
 
 def test_serialize_for_json_recurses_and_converts_datetimes():
     from datetime import date

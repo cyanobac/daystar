@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # assembler/oura_client.py
 import logging
-import requests
 from datetime import timedelta
+
+import requests
+
 from daystar.config import settings
 
 logger = logging.getLogger(__name__)
@@ -13,10 +15,11 @@ OURA_API_BASE = "https://api.ouraring.com"
 # Oura API fetch with pagination
 # ------------------------------------------------------------
 
+
 def fetch_oura_range(endpoint, start_day, end_day):
     """
     Fetch all records from a given Oura endpoint for the range:
-        start_day → end_day + 1 days. 
+        start_day → end_day + 1 days.
 
     Handles pagination by following next_token until exhausted.
 
@@ -28,15 +31,15 @@ def fetch_oura_range(endpoint, start_day, end_day):
         endpoint: The Oura API endpoint to fetch from (e.g., "sleep", "session")
         start_day: The starting date for the range (inclusive)
         end_day: The ending date for the range (inclusive)
-    
+
     Returns:
         A dictionary containing all records under the "data" key.
 
     """
     end = end_day + timedelta(days=1)
     headers = {
-    "Authorization": f"Bearer {settings.OURA_TOKEN}",
-    "Accept": "application/json",
+        "Authorization": f"Bearer {settings.OURA_TOKEN}",
+        "Accept": "application/json",
     }
 
     url = f"{OURA_API_BASE}/v2/usercollection/{endpoint}"
@@ -57,7 +60,10 @@ def fetch_oura_range(endpoint, start_day, end_day):
 
         logger.debug(
             "%s status=%s size=%s next_token=%s",
-            resp.url, resp.status_code, len(resp.content), data.get("next_token"),
+            resp.url,
+            resp.status_code,
+            len(resp.content),
+            data.get("next_token"),
         )
 
         all_records.extend(data.get("data", []))

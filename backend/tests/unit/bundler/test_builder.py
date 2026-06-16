@@ -39,7 +39,14 @@ def test_build_bundle_classifies_sleep_and_summarizes(monkeypatch):
     monkeypatch.setattr(
         builder.queries,
         "fetch_sessions_for_window",
-        lambda *_args: [{"session_id": "s1", "session_type": "meditation", "start_ts": _dt(9, 0), "end_ts": _dt(9, 20)}],
+        lambda *_args: [
+            {
+                "session_id": "s1",
+                "session_type": "meditation",
+                "start_ts": _dt(9, 0),
+                "end_ts": _dt(9, 20),
+            }
+        ],
     )
     monkeypatch.setattr(
         builder.queries,
@@ -58,18 +65,44 @@ def test_build_bundle_classifies_sleep_and_summarizes(monkeypatch):
         builder.queries,
         "fetch_food_events_for_window",
         lambda *_args: [
-            {"id": 1, "food_id": 1, "food_name": "Coffee", "food_type": "drink", "start_ts": _dt(8, 0), "end_ts": None},
-            {"id": 2, "food_id": 2, "food_name": "Eggs", "food_type": "breakfast", "start_ts": _dt(10, 0), "end_ts": None},
+            {
+                "id": 1,
+                "food_id": 1,
+                "food_name": "Coffee",
+                "food_type": "drink",
+                "start_ts": _dt(8, 0),
+                "end_ts": None,
+            },
+            {
+                "id": 2,
+                "food_id": 2,
+                "food_name": "Eggs",
+                "food_type": "breakfast",
+                "start_ts": _dt(10, 0),
+                "end_ts": None,
+            },
         ],
     )
-    monkeypatch.setattr(builder.queries, "fetch_notes_for_window", lambda *_args: [{"id": 1, "ts": _dt(11, 0), "note": "test"}])
+    monkeypatch.setattr(
+        builder.queries,
+        "fetch_notes_for_window",
+        lambda *_args: [{"id": 1, "ts": _dt(11, 0), "note": "test"}],
+    )
     monkeypatch.setattr(
         builder.queries,
         "fetch_work_sessions_for_window",
         lambda *_args: [{"id": 1, "start_ts": _dt(17, 0), "end_ts": _dt(18, 30)}],
     )
-    monkeypatch.setattr(builder.queries, "fetch_oura_metrics_for_day", lambda *_args: {"day": date(2026, 2, 27), "readiness_score": 80})
-    monkeypatch.setattr(builder.queries, "fetch_apple_metrics_for_day", lambda *_args: {"day": date(2026, 2, 27), "daily_avg_hr": 67.5})
+    monkeypatch.setattr(
+        builder.queries,
+        "fetch_oura_metrics_for_day",
+        lambda *_args: {"day": date(2026, 2, 27), "readiness_score": 80},
+    )
+    monkeypatch.setattr(
+        builder.queries,
+        "fetch_apple_metrics_for_day",
+        lambda *_args: {"day": date(2026, 2, 27), "daily_avg_hr": 67.5},
+    )
     monkeypatch.setattr(builder.queries, "fetch_derived_metrics_for_day", lambda *_args: None)
     monkeypatch.setattr(
         builder.queries,

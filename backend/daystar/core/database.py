@@ -10,10 +10,11 @@ the trade-off is worthwhile.
 """
 
 import logging
+from contextlib import contextmanager
 
 import mariadb
+
 from daystar.config import settings
-from contextlib import contextmanager
 
 logger = logging.getLogger(__name__)
 
@@ -21,10 +22,11 @@ logger = logging.getLogger(__name__)
 # CONNECTION MANAGEMENT
 # ============================================================================
 
+
 @contextmanager
 def get_connection():
     """Context manager for database connections.
-    
+
     Usage:
         with get_connection() as conn:
             cursor = conn.cursor()
@@ -41,7 +43,7 @@ def get_connection():
             port=settings.MARIADB_PORT,
             user=settings.MARIADB_USER,
             password=settings.MARIADB_PASSWORD,
-            database=settings.MARIADB_DATABASE
+            database=settings.MARIADB_DATABASE,
         )
         # print("[get_connection] Connection established")
         yield conn
@@ -53,26 +55,28 @@ def get_connection():
             conn.close()
             # print("[get_connection] Connection closed")
 
+
 # ============================================================================
 # GENERIC DATABASE HELPERS
 # ============================================================================
 
+
 def db_query(query, params=None, *, fetch="all", dictionary=True):
     """Execute a SELECT query with a fresh connection.
-    
+
     This is a convenience wrapper that:
     1. Creates a new database connection
     2. Executes the query with parameters
     3. Fetches results (all rows or single row)
     4. Closes the connection
     5. Returns the results
-    
+
     Args:
         query (str): SQL SELECT statement (use ? for parameter placeholders)
         params (tuple|None): Query parameters to substitute for ? placeholders
         fetch (str): "all" for fetchall(), "one" for fetchone()
         dictionary (bool): If True, return dict rows; if False, return tuples
-    
+
     Returns:
         Results depend on fetch and dictionary parameters:
         - fetch="all", dictionary=True: list[dict]
@@ -80,14 +84,14 @@ def db_query(query, params=None, *, fetch="all", dictionary=True):
         - fetch="one", dictionary=True: dict or None
         - fetch="one", dictionary=False: tuple or None
         Returns None if an error occurs
-    
+
     Examples:
         >>> db_query("SELECT * FROM sleeps WHERE id = ?", (123,), fetch="one")
         {'id': 123, 'bedtime': ..., 'waketime': ...}
-        
+
         >>> db_query("SELECT name FROM foods", fetch="all", dictionary=False)
         [('Apple',), ('Banana',), ('Coffee',)]
-    
+
     Note:
         Connection is automatically closed after query execution, even if
         an exception occurs.
@@ -96,13 +100,10 @@ def db_query(query, params=None, *, fetch="all", dictionary=True):
     logger.debug("query: %s", query)
     logger.debug("params: %s", params)
 
-    conn = None
-    cursor = None
-    
     with get_connection() as conn:
         cursor = conn.cursor(dictionary=dictionary)
         cursor.execute(query, params or ())
-        
+
         if fetch == "one":
             result = cursor.fetchone()
             logger.debug("fetched one row")
@@ -112,21 +113,21 @@ def db_query(query, params=None, *, fetch="all", dictionary=True):
         else:
             logger.warning("invalid fetch mode %r", fetch)
             result = None
-        
+
         return result
 
 
 def db_insert(query, params=None):
     """
     Execute an INSERT statement and return the last inserted ID.
-    
+
     Args:
         query (str): SQL INSERT statement
         params (tuple|None): Query parameters for placeholders
-        
+
     Returns:
         int|None: Last inserted row ID, or None on failure
-        
+
     Note:
         Connection is automatically committed and closed after execution.
     """
@@ -142,40 +143,37 @@ def db_insert(query, params=None):
 
 def db_execute(query, params=None):
     """Execute an INSERT/UPDATE/DELETE statement with a fresh connection.
-    
+
     This is a convenience wrapper for data modification queries. It:
     1. Creates a new database connection
     2. Executes the query with parameters
     3. Commits the transaction
     4. Closes the connection
     5. Returns success/failure status
-    
+
     Args:
         query (str): SQL INSERT/UPDATE/DELETE statement (use ? for placeholders)
         params (tuple|None): Query parameters to substitute for ? placeholders
-    
+
     Returns:
         bool: True if execution and commit succeeded, False if error occurred
-    
+
     Examples:
         >>> db_execute("INSERT INTO foods (name) VALUES (?)", ("Apple",))
         True
-        
+
         >>> db_execute("UPDATE sleeps SET efficiency = ? WHERE id = ?", (85, 123))
         True
-        
+
         >>> db_execute("DELETE FROM meals WHERE id = ?", (456,))
         True
-    
+
     Note:
         Connection is automatically committed and closed after execution,
         even if an exception occurs. Failed queries are automatically rolled back.
     """
     logger.debug("db_execute query: %s", query)
     logger.debug("db_execute params: %s", params)
-
-    conn = None
-    cursor = None
 
     with get_connection() as conn:
         cursor = conn.cursor()

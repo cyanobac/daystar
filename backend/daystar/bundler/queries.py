@@ -36,7 +36,9 @@ def _normalize_series_field(row: dict[str, Any], key: str) -> None:
     row[key] = value
 
 
-def _normalize_rows(rows: list[dict[str, Any]], json_fields: tuple[str, ...]) -> list[dict[str, Any]]:
+def _normalize_rows(
+    rows: list[dict[str, Any]], json_fields: tuple[str, ...]
+) -> list[dict[str, Any]]:
     for row in rows:
         for key in json_fields:
             _normalize_series_field(row, key)

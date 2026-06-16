@@ -120,7 +120,13 @@ Dependencies and console-script entry points (`daystar-assemble-oura`,
 `daystar-assemble-apple`, `daystar-import-oura`, `daystar-import-apple`,
 `daystar-import-stress`, `daystar-build-bundle`, `daystar-apply-schema`) are
 declared in `backend/pyproject.toml`; `requirements.txt` is a legacy pinned
-freeze. No linter or formatter is configured yet.
+freeze.
+
+**Lint/format**: `ruff` is configured in `backend/pyproject.toml`
+(`[tool.ruff]`). Run from `backend/`: `ruff check .` (lint) and `ruff format .`
+(format); CI gates on `ruff check .` + `ruff format --check .`. The formatter
+owns line width (E501 is disabled in lint, since it only nags about
+strings/docstrings the formatter can't split).
 
 **Tests** (pytest, config in `backend/pyproject.toml`) live in `backend/tests/`
 mirroring the package layout. Offline unit tests run by default; DB tests are

@@ -33,6 +33,7 @@ def _hr_count(cursor, day):
 
 # --- Oura ------------------------------------------------------------------
 
+
 def test_import_oura_metrics_inserts_then_is_idempotent(db_cursor):
     payload = {"readiness": {"readiness_score": 80}, "metrics": {"stress_high": 100}}
 
@@ -66,6 +67,7 @@ def test_import_oura_metrics_force_deletes_before_insert(db_cursor):
 
 
 # --- Apple -----------------------------------------------------------------
+
 
 def test_import_apple_metrics_writes_row_and_hr_samples(db_cursor):
     payload = {

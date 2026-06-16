@@ -38,10 +38,7 @@ def split_statements(sql_text: str) -> list[str]:
     """
     statements = []
     for chunk in sql_text.split(";"):
-        lines = [
-            ln for ln in chunk.splitlines()
-            if ln.strip() and not ln.strip().startswith("--")
-        ]
+        lines = [ln for ln in chunk.splitlines() if ln.strip() and not ln.strip().startswith("--")]
         if lines:
             statements.append("\n".join(lines).strip())
     return statements
@@ -63,7 +60,7 @@ def main():
         logger.error("SQL file not found: %s", sql_path)
         sys.exit(1)
 
-    with open(sql_path, "r", encoding="utf-8") as f:
+    with open(sql_path, encoding="utf-8") as f:
         statements = split_statements(f.read())
 
     logger.info("applying %s (%d statements)", sql_path, len(statements))

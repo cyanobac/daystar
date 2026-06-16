@@ -12,19 +12,18 @@ With no dates it defaults to today; one date means a single day; END is inclusiv
 
 import sys
 from datetime import timedelta
-from typing import Dict
 
-from daystar.core.cli_helpers import parse_day_pair
 from daystar.assembler.fetch_oura import (
-    fetch_sleep,
-    fetch_sessions,
     fetch_daily_metrics,
     fetch_daily_readiness,
+    fetch_sessions,
+    fetch_sleep,
 )
 from daystar.assembler.runner import run_assembler
+from daystar.core.cli_helpers import parse_day_pair
 
 
-def assemble_oura(start_str: str, end_str: str) -> Dict[str, Dict]:
+def assemble_oura(start_str: str, end_str: str) -> dict[str, dict]:
     """Build per-day Oura payloads for the date range (plus the crossover day)."""
     start, end = parse_day_pair(start_str, end_str, start_name="START", end_name="END")
 
@@ -33,7 +32,7 @@ def assemble_oura(start_str: str, end_str: str) -> Dict[str, Dict]:
     metrics_by_day = fetch_daily_metrics(start, end)
     readiness_by_day = fetch_daily_readiness(start, end)
 
-    payloads: Dict[str, Dict] = {}
+    payloads: dict[str, dict] = {}
     day = start
     while day <= end + timedelta(days=1):
         day_str = day.isoformat()

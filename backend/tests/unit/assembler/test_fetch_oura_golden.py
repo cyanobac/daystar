@@ -23,10 +23,10 @@ from daystar.assembler.fetch_oura import build_phase_series
 from tests.conftest import load_fixture
 
 # Stable record ids from the captured fixture.
-OVERNIGHT_0604 = "ab492af1-dc49-462d-ba12-8dca5b816408"   # long_sleep, wakes 06-04 07:27
-CROSSOVER_0605 = "f5f63000-5293-4238-8c00-43dc01bee209"   # long_sleep, wakes 06-05 10:12
+OVERNIGHT_0604 = "ab492af1-dc49-462d-ba12-8dca5b816408"  # long_sleep, wakes 06-04 07:27
+CROSSOVER_0605 = "f5f63000-5293-4238-8c00-43dc01bee209"  # long_sleep, wakes 06-05 10:12
 PRIOR_OVERNIGHT = "1b5181a1-d19c-468c-9e47-f990f1a04882"  # long_sleep, wakes 06-03 06:10
-NAP_0603 = "e36bf57f-1ad3-4068-aec9-7d957769e2f6"         # rest, 06-03 11:39-12:09
+NAP_0603 = "e36bf57f-1ad3-4068-aec9-7d957769e2f6"  # rest, 06-03 11:39-12:09
 EVENING_WAKES_AFTER_MIDNIGHT = "dfeb22ed-affd-4bb0-a12a-56b439e5fd3e"  # sleep, wakes 06-04 00:13
 MEDITATION_0604 = "4fe59d1c-bc6d-4f61-aba8-0b7935369bf5"
 

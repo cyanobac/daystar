@@ -12,9 +12,9 @@ defaults to today; END is inclusive.
 
 import sys
 
-from daystar.importer.import_sleeps import import_sleeps
-from daystar.importer.import_sessions import import_sessions
 from daystar.importer.import_metrics import import_oura_metrics
+from daystar.importer.import_sessions import import_sessions
+from daystar.importer.import_sleeps import import_sleeps
 from daystar.importer.runner import run_importer
 
 

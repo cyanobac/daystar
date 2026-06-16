@@ -4,7 +4,7 @@ These build the per-source daily-metrics rows and the daily_hr_samples rows.
 No SQL, no DB — just dict shaping, timestamp parsing, and circadian bucketing.
 """
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -20,11 +20,13 @@ from daystar.importer.metrics_helpers import (
     parse_any_timestamp,
 )
 
-
 # --- Oura extractors -------------------------------------------------------
 
+
 def test_extract_oura_stress_pulls_named_fields():
-    payload = {"metrics": {"stress_high": 100, "recovery_high": 200, "sr_summary": "balanced", "other": 1}}
+    payload = {
+        "metrics": {"stress_high": 100, "recovery_high": 200, "sr_summary": "balanced", "other": 1}
+    }
     assert extract_oura_stress(payload) == {
         "stress_high": 100,
         "recovery_high": 200,
@@ -33,7 +35,11 @@ def test_extract_oura_stress_pulls_named_fields():
 
 
 def test_extract_oura_stress_missing_block_yields_nulls():
-    assert extract_oura_stress({}) == {"stress_high": None, "recovery_high": None, "sr_summary": None}
+    assert extract_oura_stress({}) == {
+        "stress_high": None,
+        "recovery_high": None,
+        "sr_summary": None,
+    }
 
 
 def test_extract_oura_readiness_maps_resting_hr_score_key():
@@ -47,7 +53,7 @@ def test_extract_oura_readiness_maps_resting_hr_score_key():
 def test_extract_sleep_aggregates_picks_longest_period_as_main():
     payload = {
         "sleep": [
-            {"sleep_duration": 1200, "efficiency": 50, "avg_hr": 70},   # nap
+            {"sleep_duration": 1200, "efficiency": 50, "avg_hr": 70},  # nap
             {"sleep_duration": 25200, "efficiency": 90, "avg_hr": 55},  # main night
         ]
     }
@@ -71,6 +77,7 @@ def test_extract_sleep_aggregates_tolerates_missing_durations():
 
 # --- Apple extractors ------------------------------------------------------
 
+
 def test_extract_apple_context_pulls_physiology():
     payload = {"context": {"apple_resting_hr": 52.0, "apple_vo2max": 48.5}}
     out = extract_apple_context(payload)
@@ -91,6 +98,7 @@ def test_extract_apple_daily_hr_pulls_aggregates():
 
 
 # --- Row builders ----------------------------------------------------------
+
 
 def test_build_oura_metrics_row_includes_day_and_merged_sections():
     day = date(2026, 2, 27)
@@ -121,6 +129,7 @@ def test_build_apple_metrics_row_includes_day_and_merged_sections():
 
 # --- parse_any_timestamp ---------------------------------------------------
 
+
 def test_parse_any_timestamp_datetime_passthrough():
     dt = datetime(2026, 2, 12, 5, 8, 2)
     assert parse_any_timestamp(dt) is dt
@@ -133,9 +142,8 @@ def test_parse_any_timestamp_iso_string():
 def test_parse_any_timestamp_handles_trailing_z_as_utc():
     # On Python 3.12 fromisoformat parses "Z" directly into an aware UTC dt;
     # the manual Z-stripping fallback below it never runs.
-    from datetime import timezone
 
-    assert parse_any_timestamp("2026-02-12T05:08:02Z") == datetime(2026, 2, 12, 5, 8, 2, tzinfo=timezone.utc)
+    assert parse_any_timestamp("2026-02-12T05:08:02Z") == datetime(2026, 2, 12, 5, 8, 2, tzinfo=UTC)
 
 
 def test_parse_any_timestamp_keeps_fractional_and_offset():
@@ -156,6 +164,7 @@ def test_parse_any_timestamp_rejects_garbage():
 
 
 # --- extract_daily_hr_samples (circadian bucketing) ------------------------
+
 
 def test_extract_daily_hr_samples_assigns_circadian_day_and_rounds_bpm():
     payload = {

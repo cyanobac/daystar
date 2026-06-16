@@ -78,7 +78,8 @@ pytest -m db                                      # DB tests (need daystar_test;
    - ✅ Bundler query/summary shaping tests: `tests/unit/bundler/test_queries.py`
      (JSON-decode path + the sleep `motion_array` regression) and
      `test_summary.py` (enriched `summary.sleep` architecture).
-   - Consider adding a linter/formatter (ruff) — none configured yet.
+   - ✅ ruff (lint + format) configured in `backend/pyproject.toml` and gated in
+     CI (`ruff check .` + `ruff format --check .`); the codebase is formatted.
    - Note: `parse_any_timestamp`'s manual Z-stripping / strptime fallbacks are dead
      code on Python 3.12 (`datetime.fromisoformat` handles `Z` + offsets + fractional
      seconds natively, returning *aware* datetimes); the tests characterize this.

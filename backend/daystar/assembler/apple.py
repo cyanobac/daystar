@@ -13,15 +13,14 @@ WORKOUTS_PATH is a directory of per-day files or a single multi-day JSON file
 
 import sys
 from datetime import timedelta
-from typing import Dict, Optional
 
-from daystar.core.cli_helpers import parse_day_pair
 from daystar.assembler.common import normalize_daily_hr_block
-from daystar.assembler.fetch_apple import fetch_workouts_auto, fetch_daily_hr
+from daystar.assembler.fetch_apple import fetch_daily_hr, fetch_workouts_auto
 from daystar.assembler.runner import run_assembler
+from daystar.core.cli_helpers import parse_day_pair
 
 
-def _map_apple_context(raw: Optional[Dict]) -> Dict:
+def _map_apple_context(raw: dict | None) -> dict:
     """Map a raw Apple workout context block to the stored apple_* field names."""
     if not raw:
         return {}
@@ -34,7 +33,7 @@ def _map_apple_context(raw: Optional[Dict]) -> Dict:
     }
 
 
-def _context_for_day(workouts_for_day) -> Optional[Dict]:
+def _context_for_day(workouts_for_day) -> dict | None:
     """Apple context is identical across a day's workouts; return the first found."""
     for workout in workouts_for_day:
         ctx = workout.get("context")
@@ -43,14 +42,14 @@ def _context_for_day(workouts_for_day) -> Optional[Dict]:
     return None
 
 
-def assemble_apple(start_str: str, end_str: str, workouts_path: str) -> Dict[str, Dict]:
+def assemble_apple(start_str: str, end_str: str, workouts_path: str) -> dict[str, dict]:
     """Build per-day Apple payloads for the date range (plus the crossover day)."""
     start, end = parse_day_pair(start_str, end_str, start_name="START", end_name="END")
 
     workouts_by_day = fetch_workouts_auto(start, end, workouts_path)
     daily_hr_by_day = fetch_daily_hr(start, end, workouts_path)
 
-    payloads: Dict[str, Dict] = {}
+    payloads: dict[str, dict] = {}
     day = start
     while day <= end + timedelta(days=1):
         day_str = day.isoformat()

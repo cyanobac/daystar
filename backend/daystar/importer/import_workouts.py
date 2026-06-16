@@ -2,6 +2,7 @@
 """
 importer/import_workouts.py
 """
+
 import json
 import logging
 
@@ -21,7 +22,8 @@ def import_workouts(cursor, day, payload, do_delete=False):
     count = 0
 
     for rec in records:
-        cursor.execute("""
+        cursor.execute(
+            """
             INSERT IGNORE INTO workouts (
                 workout_id,
                 day,
@@ -42,26 +44,28 @@ def import_workouts(cursor, day, payload, do_delete=False):
                 splits_array,
                 hr_array
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            rec["workout_id"],
-            day,
-            rec["start_ts"],              # already ISO string
-            rec["end_ts"],                # already ISO string
-            rec.get("workout_type"),
-            rec.get("distance_mi"),
-            rec.get("pace_min_per_mile"),
-            rec.get("avg_hr"),
-            rec.get("max_hr"),
-            rec.get("hr_drift"),
-            rec.get("elevation_gain"),
-            rec.get("energy") or rec.get("calories"),
-            rec.get("cal_per_min"),
-            rec.get("cal_per_mile"),
-            rec.get("avg_cadence"),
-            rec.get("avg_power"),
-            json.dumps(rec.get("splits")),
-            json.dumps(rec.get("hr")),
-        ))
+        """,
+            (
+                rec["workout_id"],
+                day,
+                rec["start_ts"],  # already ISO string
+                rec["end_ts"],  # already ISO string
+                rec.get("workout_type"),
+                rec.get("distance_mi"),
+                rec.get("pace_min_per_mile"),
+                rec.get("avg_hr"),
+                rec.get("max_hr"),
+                rec.get("hr_drift"),
+                rec.get("elevation_gain"),
+                rec.get("energy") or rec.get("calories"),
+                rec.get("cal_per_min"),
+                rec.get("cal_per_mile"),
+                rec.get("avg_cadence"),
+                rec.get("avg_power"),
+                json.dumps(rec.get("splits")),
+                json.dumps(rec.get("hr")),
+            ),
+        )
 
         count += 1
 

@@ -4,7 +4,7 @@ Focuses on the enriched summary.sleep block: stage minutes, efficiency, and
 HR/HRV pulled from the classified primary sleep.
 """
 
-from datetime import date, datetime
+from datetime import datetime
 
 from daystar.bundler.summary import (
     _sleep_stage_minutes,
@@ -29,8 +29,8 @@ def _event(hr=None, hrv=None):
 
 
 def test_physiology_hr_minmax_span_sources_but_avg_is_apple_only():
-    daily_hr = [{"bpm": 60}, {"bpm": 70}]                  # apple background, mean 65
-    sleeps = [_event(hr=[50, 110, None])]                  # event extremes, with a gap
+    daily_hr = [{"bpm": 60}, {"bpm": 70}]  # apple background, mean 65
+    sleeps = [_event(hr=[50, 110, None])]  # event extremes, with a gap
     sessions = [_event(hr=[90], hrv=[40, 20])]
     workouts = [_event(hr=[160])]
 
@@ -50,7 +50,9 @@ def test_physiology_hrv_from_oura_arrays_and_apple_sdnn_separate():
     sleeps = [_event(hrv=[30, 10])]
     sessions = [_event(hrv=[40, 20])]
 
-    phys = build_physiology_summary([], sleeps, sessions, [], apple_metrics={"apple_hrv_sdnn": 43.0})
+    phys = build_physiology_summary(
+        [], sleeps, sessions, [], apple_metrics={"apple_hrv_sdnn": 43.0}
+    )
 
     assert phys["hrv"]["min"] == 10
     assert phys["hrv"]["max"] == 40
@@ -72,7 +74,13 @@ def test_physiology_avg_hr_none_without_apple_background():
 
 def test_physiology_all_empty():
     phys = build_physiology_summary([], [], [], [], apple_metrics=None)
-    assert phys["hr"] == {"min": None, "max": None, "avg": None, "observation_count": 0, "sources": []}
+    assert phys["hr"] == {
+        "min": None,
+        "max": None,
+        "avg": None,
+        "observation_count": 0,
+        "sources": [],
+    }
     assert phys["hrv"]["observation_count"] == 0
     assert phys["hrv_sdnn_daily"] is None
 
@@ -82,7 +90,9 @@ def _stress(zone):
 
 
 def test_build_stress_summary_rolls_up_zone_minutes_and_transitions():
-    samples = [_stress(z) for z in ["relaxed", "relaxed", "engaged", "engaged", "relaxed", "stressed"]]
+    samples = [
+        _stress(z) for z in ["relaxed", "relaxed", "engaged", "engaged", "relaxed", "stressed"]
+    ]
 
     summary = build_stress_summary(samples)
 
@@ -137,8 +147,14 @@ def _bundle_with_sleeps(sleeps, day_start, day_end):
 
 def test_sleep_stage_minutes_converts_seconds():
     sleep = _sleep(
-        "x", None, None, sleep_seconds=0,
-        deep_seconds=1620, rem_seconds=7380, light_seconds=25020, awake_seconds=2610,
+        "x",
+        None,
+        None,
+        sleep_seconds=0,
+        deep_seconds=1620,
+        rem_seconds=7380,
+        light_seconds=25020,
+        awake_seconds=2610,
     )
     assert _sleep_stage_minutes(sleep) == {"deep": 27, "rem": 123, "light": 417, "awake": 43}
 
@@ -160,15 +176,22 @@ def test_build_summary_surfaces_primary_sleep_architecture():
         datetime(2026, 2, 26, 6, 28),
         datetime(2026, 2, 26, 15, 22),
         sleep_seconds=25710,
-        deep_seconds=960, rem_seconds=6120, light_seconds=18630, awake_seconds=6348,
-        efficiency=80, avg_hr=66, avg_hrv=18, lowest_hr=58,
+        deep_seconds=960,
+        rem_seconds=6120,
+        light_seconds=18630,
+        awake_seconds=6348,
+        efficiency=80,
+        avg_hr=66,
+        avg_hrv=18,
+        lowest_hr=58,
     )
     nap = _sleep(
         "nap",
         datetime(2026, 2, 26, 19, 45),
         datetime(2026, 2, 26, 22, 47),
         sleep_seconds=8310,
-        efficiency=76, avg_hr=73,
+        efficiency=76,
+        avg_hr=73,
     )
     bundle = _bundle_with_sleeps([primary, nap], day_start, day_end)
 
@@ -178,7 +201,12 @@ def test_build_summary_surfaces_primary_sleep_architecture():
     assert sleep_summary["has_primary"] is True
     assert sleep_summary["primary_minutes"] == 428
     assert sleep_summary["primary_window"] == {"start": primary["start"], "end": primary["end"]}
-    assert sleep_summary["primary_stage_minutes"] == {"deep": 16, "rem": 102, "light": 310, "awake": 105}
+    assert sleep_summary["primary_stage_minutes"] == {
+        "deep": 16,
+        "rem": 102,
+        "light": 310,
+        "awake": 105,
+    }
     assert sleep_summary["primary_efficiency"] == 80
     assert sleep_summary["primary_avg_hr"] == 66
     assert sleep_summary["primary_avg_hrv"] == 18

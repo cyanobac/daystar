@@ -73,11 +73,13 @@ def parse_stress_csv(path: str) -> list[dict]:
                 continue
 
             # Stress points are keyed by their own time, so pass end_ts=None.
-            samples.append({
-                "day": find_circadian_day(sample_ts, None),
-                "sample_ts": sample_ts,
-                "zone": zone,
-            })
+            samples.append(
+                {
+                    "day": find_circadian_day(sample_ts, None),
+                    "sample_ts": sample_ts,
+                    "zone": zone,
+                }
+            )
 
     return samples
 
@@ -157,13 +159,19 @@ def main():
                 summary_rows.append((os.path.basename(path), len(samples), touched))
 
             if flags["dry_run"]:
-                print(f"[dry-run] {path}: {len(samples)} samples -> days {[d.isoformat() for d in touched]}")
+                print(
+                    f"[dry-run] {path}: {len(samples)} samples -> days {[d.isoformat() for d in touched]}"
+                )
                 continue
 
             written = upsert_stress_samples(cursor, samples)
             conn.commit()
-            logger.info("imported %d stress samples from %s across days %s",
-                        written, path, [d.isoformat() for d in touched])
+            logger.info(
+                "imported %d stress samples from %s across days %s",
+                written,
+                path,
+                [d.isoformat() for d in touched],
+            )
 
     if flags["summary"]:
         print("\n=== Summary ===")

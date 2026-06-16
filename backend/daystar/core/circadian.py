@@ -1,7 +1,9 @@
-'''
+"""
 core.circadian
-'''
+"""
+
 from datetime import time, timedelta
+
 
 def find_circadian_day(start_ts, end_ts):
     """
