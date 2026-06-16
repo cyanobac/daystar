@@ -37,8 +37,10 @@ CREATE TABLE IF NOT EXISTS sleeps (
 
     hr_array     JSON NULL,
     hrv_array    JSON NULL,
-    motion_array TEXT NULL,
-    hypnogram    TEXT NULL,
+    -- Sleep stages + motion: per-epoch {interval, items, timestamp} series
+    -- (see assembler/fetch_oura.py:build_phase_series), not raw digit strings.
+    motion_array JSON NULL,
+    hypnogram    JSON NULL,
 
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP

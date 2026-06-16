@@ -93,22 +93,25 @@ pytest -m db                                      # DB tests (need daystar_test;
      string was being JSON-parsed into a giant int; now left raw, like
      `hypnogram`) and enriched `summary.sleep` with `primary_window`,
      `primary_stage_minutes`, efficiency, and avg/lowest HR/HRV.
-   - **Part (b) decisions (agreed — not yet implemented):**
-     - **Sleep motion/hypnogram → JSON series at import time.** Both are
+   - **Part (b) decisions:**
+     - **✅ Sleep motion/hypnogram → JSON series (DONE).** Both were
        30-second-epoch strings of codes `1–4` (Oura `sleep_phase_30_sec` /
-       `movement_30_sec`), stored today as bare TEXT so the epoch interval is
-       lost. Fix at the assembler/importer: store them as JSON
-       `{interval, items: [int|null], timestamp}` like `hr_array`/`hrv_array`,
-       capturing the real interval where it's still known. Then the bundler
-       shapes them uniformly via `normalize_series`: `series.motion` becomes one
-       shape everywhere and hypnogram becomes `series.stages` (decoded ints + a
-       documented legend — verify codes against `docs/api-notes/oura.md`, likely
-       `1=deep, 2=light, 3=rem, 4=awake`). This is a small schema change
-       (two TEXT cols → JSON) and permanently kills the digit-string→int bug
-       class. (Bundler-side interval inference was considered and rejected as
-       fragile.)
+       `movement_30_sec`) stored as bare TEXT, losing the epoch interval and
+       (for motion) being mangled into a giant int by the JSON decoder.
+       `assembler/fetch_oura.py:build_phase_series` now parses them into
+       `{interval, items: [int|null], timestamp}` (30s preferred over 5-min,
+       anchored at `bedtime_start`); `import_sleeps` json.dumps them; schema
+       `motion_array`/`hypnogram` are now JSON columns; the bundler decodes all
+       four series uniformly and exposes them as `series.{hr,hrv,motion,stages}`
+       (top-level `hypnogram` removed). Stage codes are kept raw ints — legend
+       `1=deep, 2=light, 3=rem, 4=awake` (verify against
+       `docs/api-notes/oura.md` before any UI relies on it). **Migration:** dev
+       DB columns were ALTERed to JSON after nulling the stale strings; the
+       `daystar_test` `sleeps` table was dropped so `db_ready` recreates it. To
+       refresh real days, re-assemble + re-import (`--force`) — un-re-imported
+       days have null motion/stages until then.
      - **Physiology summary = day-level scalars, HR + HRV (merged timeseries
-       deferred).**
+       deferred). [still open]**
        - `physiology.hr = {min, max, avg}`: `min`/`max` over the **union** of
          all HR observations (Apple background samples + sleep/session/workout
          arrays); `avg` from **Apple background daily samples only** (evenly

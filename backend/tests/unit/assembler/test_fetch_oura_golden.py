@@ -19,6 +19,7 @@ from datetime import date, datetime
 import pytest
 
 from daystar.assembler import fetch_oura
+from daystar.assembler.fetch_oura import build_phase_series
 from tests.conftest import load_fixture
 
 # Stable record ids from the captured fixture.
@@ -82,6 +83,35 @@ def test_fetch_sleep_normalizes_overnight_record_fields(patch_oura_range):
     if overnight["hr"]:
         assert isinstance(overnight["hr"]["timestamp"], datetime)
         assert overnight["hr"]["timestamp"].tzinfo is None
+    # Hypnogram + motion are timestamped series, 30s resolution preferred,
+    # items parsed to stage/intensity ints anchored at bedtime_start.
+    for series in (overnight["hypnogram"], overnight["motion"]):
+        assert series["interval"] == 30.0
+        assert len(series["items"]) == 634
+        assert series["timestamp"] == datetime(2026, 6, 4, 2, 10, 57)
+        assert set(series["items"]) <= {1, 2, 3, 4}
+
+
+def test_build_phase_series_prefers_30s_and_parses_ints():
+    start = datetime(2026, 6, 4, 2, 10, 57)
+    series = build_phase_series("4123", "42", start)  # both present -> 30s wins
+    assert series == {"interval": 30.0, "items": [4, 1, 2, 3], "timestamp": start}
+
+
+def test_build_phase_series_falls_back_to_5min():
+    start = datetime(2026, 6, 4, 2, 10, 57)
+    series = build_phase_series(None, "421", start)
+    assert series["interval"] == 300.0
+    assert series["items"] == [4, 2, 1]
+
+
+def test_build_phase_series_none_when_absent():
+    assert build_phase_series(None, None, datetime(2026, 6, 4, 2, 10, 57)) is None
+
+
+def test_build_phase_series_non_digit_becomes_none():
+    series = build_phase_series("4x2", None, datetime(2026, 6, 4, 2, 10, 57))
+    assert series["items"] == [4, None, 2]
 
 
 def test_fetch_sleep_single_day_excludes_prior_circadian_day(patch_oura_range):

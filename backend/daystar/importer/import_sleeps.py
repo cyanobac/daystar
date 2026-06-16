@@ -61,10 +61,10 @@ def import_sleeps(cursor, day, payload, do_delete=False):
             rec.get("avg_hrv"),
             rec.get("lowest_hr"),
             rec.get("session_type"),
-            json.dumps(rec.get("hr")),     # still JSON array
-            json.dumps(rec.get("hrv")),    # still JSON array
-            rec.get("motion"),             # now TEXT, store raw string
-            rec.get("hypnogram"),          # now TEXT, store raw string
+            json.dumps(rec.get("hr")),         # JSON series {interval, items, timestamp}
+            json.dumps(rec.get("hrv")),        # JSON series
+            json.dumps(rec.get("motion")),     # JSON series (was a raw digit string)
+            json.dumps(rec.get("hypnogram")),  # JSON series (was a raw digit string)
         )
 
         )

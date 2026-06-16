@@ -18,6 +18,7 @@ def test_build_bundle_classifies_sleep_and_summarizes(monkeypatch):
                 "end_ts": _dt(12, 0),
                 "sleep_duration": 6 * 60 * 60,
                 "day": date(2026, 2, 27),
+                "hypnogram": {"interval": 30.0, "items": [4, 2, 2], "timestamp": _dt(5, 0)},
             },
             {
                 "period_id": "nap",
@@ -95,6 +96,10 @@ def test_build_bundle_classifies_sleep_and_summarizes(monkeypatch):
     assert bundle["sleep"]["nap_ids"] == ["nap"]
     assert bundle["sleep"]["carryover_ids"] == ["next"]
     assert bundle["sleep"]["all"][0]["id"] == "main"
+    # Sleep stages are exposed as a series alongside hr/hrv/motion (no top-level hypnogram).
+    assert "hypnogram" not in bundle["sleep"]["all"][0]
+    assert bundle["sleep"]["all"][0]["series"]["stages"]["items"] == [4, 2, 2]
+    assert bundle["sleep"]["all"][0]["series"]["stages"]["interval_seconds"] == 30.0
     assert bundle["sessions"][0]["id"] == "s1"
     assert bundle["sessions"][0]["type"] == "meditation"
     assert bundle["workouts"][0]["type"] == "walking"

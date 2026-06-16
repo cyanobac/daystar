@@ -40,6 +40,29 @@ def extract_numeric_items(series: Optional[Dict]) -> List[float]:
     return [float(x) for x in items if isinstance(x, (int, float))]
 
 
+def build_phase_series(value_30, value_5, start_ts) -> Optional[Dict]:
+    """Turn an Oura sleep-phase / movement string into a timestamped series.
+
+    Oura encodes sleep stages (``sleep_phase_30_sec`` / ``sleep_phase_5_min``,
+    codes 1=deep 2=light 3=rem 4=awake) and motion (``movement_30_sec`` /
+    ``movement_5_min``, a 1-4 intensity) as one digit per epoch with no embedded
+    interval or timestamp. The 30-second resolution is preferred when present;
+    the interval comes from whichever resolution Oura returned and the start from
+    ``bedtime_start``. The result mirrors the hr/hrv array shape so the bundler
+    can treat all four series uniformly: ``{interval, items, timestamp}`` with
+    ``items`` parsed to ints (non-digits -> None).
+    """
+    if value_30:
+        raw, interval = value_30, 30
+    elif value_5:
+        raw, interval = value_5, 300
+    else:
+        return None
+
+    items = [int(ch) if ch.isdigit() else None for ch in raw]
+    return {"interval": float(interval), "items": items, "timestamp": start_ts}
+
+
 def compute_session_metrics(item: Dict) -> Tuple[Optional[int], Optional[int], Optional[int]]:
     """
     Compute derived metrics from raw Oura session data.
@@ -131,15 +154,14 @@ def fetch_sleep(
         hr_array = normalize_timeseries_array(item.get("heart_rate"))
         hrv_array = normalize_timeseries_array(item.get("hrv"))
 
-        # Hypnogram (sleep stages)
-        hyp30 = item.get("sleep_phase_30_sec")
-        hyp5  = item.get("sleep_phase_5_min")
-        hypnogram = hyp30 or hyp5
-
-        # Motion (restlessness)
-        mov30 = item.get("movement_30_sec")
-        mov5  = item.get("movement_5_min")
-        motion = mov30 or mov5
+        # Hypnogram (sleep stages) and motion (restlessness) as timestamped
+        # series, 30-second resolution preferred over 5-minute.
+        hypnogram = build_phase_series(
+            item.get("sleep_phase_30_sec"), item.get("sleep_phase_5_min"), start_ts
+        )
+        motion = build_phase_series(
+            item.get("movement_30_sec"), item.get("movement_5_min"), start_ts
+        )
 
         # Build canonical record with DB-aligned field names
         results[day_str].append({
@@ -174,7 +196,7 @@ def fetch_sleep(
             "hr": hr_array,
             "hrv": hrv_array,
 
-            # Strings (hypnogram and motion are often short enough to store as text)
+            # Timestamped {interval, items, timestamp} series (see build_phase_series)
             "hypnogram": hypnogram,
             "motion": motion,
         })

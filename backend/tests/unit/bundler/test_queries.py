@@ -1,9 +1,10 @@
 """Row-shaping in the bundle query layer (bundler/queries.py).
 
-Verifies the JSON-decode path without a database by patching db_query, with
-particular attention to the sleep ``motion_array`` regression: it is a TEXT
-per-epoch digit string and must not be coerced into an integer by the JSON
-decoder (sessions/workouts store genuine JSON and should still decode).
+Verifies the JSON-decode path without a database by patching db_query. All four
+sleep series (hr/hrv/motion/stages) are now stored as JSON ``{interval, items,
+timestamp}`` (motion/hypnogram used to be raw digit strings that the decoder
+mangled into giant integers); they should decode to dicts with normalized
+timestamps.
 """
 
 from datetime import datetime
@@ -17,28 +18,27 @@ def test_decode_jsonish_parses_json_text_but_passes_through_objects():
     assert queries._decode_jsonish(None) is None
 
 
-def test_fetch_sleeps_keeps_motion_string_raw(monkeypatch):
-    # A realistic sleep row: hr_array is JSON text; motion_array is a TEXT
-    # per-epoch digit string; hypnogram is a TEXT stage string.
+def test_fetch_sleeps_decodes_all_series_including_motion_and_stages(monkeypatch):
+    # A realistic sleep row: every series is JSON text {interval, items, timestamp}.
     row = {
         "period_id": "p1",
         "start_ts": datetime(2026, 2, 26, 6, 28),
         "end_ts": datetime(2026, 2, 26, 15, 22),
         "hr_array": '{"interval": 300.0, "items": [60, 61], "timestamp": "2026-02-26T06:28:00"}',
         "hrv_array": None,
-        "motion_array": "2332111222",
-        "hypnogram": "4444222244",
+        "motion_array": '{"interval": 30.0, "items": [2, 3, 3, 1], "timestamp": "2026-02-26T06:28:00"}',
+        "hypnogram": '{"interval": 30.0, "items": [4, 4, 2, 2], "timestamp": "2026-02-26T06:28:00"}',
     }
     monkeypatch.setattr(queries, "db_query", lambda *a, **k: [dict(row)])
 
     [out] = queries.fetch_sleeps_for_window(datetime(2026, 2, 26, 4, 0), datetime(2026, 2, 27, 4, 0))
 
-    # The regression: motion stays a string, not a giant int.
-    assert out["motion_array"] == "2332111222"
-    assert isinstance(out["motion_array"], str)
-    assert out["hypnogram"] == "4444222244"
-    # Genuine JSON arrays are still decoded into dicts.
-    assert isinstance(out["hr_array"], dict)
+    # The old regression is gone: motion is a decoded series, not a giant int.
+    assert isinstance(out["motion_array"], dict)
+    assert out["motion_array"]["items"] == [2, 3, 3, 1]
+    assert isinstance(out["motion_array"]["timestamp"], datetime)  # normalized to naive local
+    assert isinstance(out["hypnogram"], dict)
+    assert out["hypnogram"]["items"] == [4, 4, 2, 2]
     assert out["hr_array"]["items"] == [60, 61]
 
 

@@ -43,8 +43,8 @@ def normalize_sleep(row: dict[str, Any]) -> dict[str, Any]:
             "hr": normalize_series(row.get("hr_array")),
             "hrv": normalize_series(row.get("hrv_array")),
             "motion": normalize_series(row.get("motion_array")),
+            "stages": normalize_series(row.get("hypnogram")),
         },
-        "hypnogram": row.get("hypnogram"),
     }
 
 
