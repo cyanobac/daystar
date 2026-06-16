@@ -1,6 +1,6 @@
 # Daystar — Session Handoff
 
-_Last updated: 2026-06-15_
+_Last updated: 2026-06-16_
 
 The "where we left off and what's next" note. The authoritative architecture
 reference is `CLAUDE.md`; the per-day payload shape is `docs/bundle-contract.md`.
@@ -38,25 +38,33 @@ python -m daystar.importer.apple  --force <DAY>   # -> DB
 python -m daystar.importer.stress <DAY> [<END>]   # -> DB stress_samples (reads stresscharts/*.csv)
 python -m daystar.bundler.build --summary <DAY>   # -> bundles/bundle_<DAY>.json
 python -m daystar.tools.apply_schema              # apply schema.sql to the configured DB
+python -m daystar.api                             # FastAPI dev server (same as daystar-api)
 pytest                                            # offline unit tests
 pytest -m db                                      # DB tests (need daystar_test; auto-skip otherwise)
 ruff check . && ruff format --check .             # lint + format (CI gates on these)
 ```
 
-## Next milestone — Phase 8: FastAPI infrastructure + first endpoints
+## Phase 8 status — API skeleton landed, data endpoints next
 
 **Goal:** expose the bundle contract over HTTP so a later React/Vite sprint has a
 typed, stable API to build against. The bundler already produces the exact payload
 the frontend needs; Phase 8 is mostly about *serving* it well (typed contract,
 proper DB lifecycle) rather than inventing new data shapes.
 
-### Scope (proposed — confirm specifics before building)
+### Completed now
 
-1. **App skeleton.** A FastAPI app, likely under `daystar/api/` in the same
-   package (reuse `config`, `core`, `bundler`). Console entry + `uvicorn` dev
-   command. A `GET /health` (DB ping) to start. Endpoints inject the DB via
-   `Depends(get_db)` (already built — see `core/database.py:get_db`).
-2. **DB lifecycle refactor.** ✅ **Done** (see `docs/db-layer.md` and
+1. **App skeleton.** ✅ `daystar/api/` now contains a FastAPI app factory
+   (`create_app()`), module-level `app`, a `daystar-api` / `python -m daystar.api`
+   dev entry point, CORS wiring from `API_CORS_ORIGINS`, and a shared
+   `mariadb.Error -> 503` exception handler.
+2. **`GET /health`.** ✅ Implemented as a readiness endpoint. It injects the real
+   `get_db` seam via `Depends(get_db)`, runs `SELECT 1`, returns 200 when the DB
+   is reachable, and returns a clean 503 JSON body when it is not.
+3. **Initial typed contract.** ✅ `/health` has a Pydantic response model, so the
+   generated OpenAPI document already exposes a meaningful schema.
+4. **Tests.** ✅ FastAPI `TestClient` coverage now exercises the healthy path, the
+   DB-down handler, OpenAPI exposure, and an opt-in live-DB health test.
+5. **DB lifecycle refactor.** ✅ **Done** (see `docs/db-layer.md` and
    `docs/plans/db_refactor/DB_REFACTOR_PLAN.md`). `core/database.py` is now a
    lazily-built connection **pool** with a `DbSession` unit of work,
    `transaction()` (commit/rollback), and a `get_db()` generator that is the
@@ -64,35 +72,21 @@ proper DB lifecycle) rather than inventing new data shapes.
    connection (`build_bundle(day, *, session=None)`); importers run through a
    `DbSession` with batched inserts and per-day commits. CLI paths unchanged; the
    golden bundle is byte-identical.
-3. **Pydantic contract.** Model the bundle (and sub-objects) as Pydantic schemas
-   mirroring `docs/bundle-contract.md`. This gives request/response validation and
-   an **OpenAPI schema the frontend can codegen TS types from** — turning the
-   markdown contract into an enforced one. Decide how strict to be initially
-   (full typing vs. a permissive first pass).
-4. **First endpoints** (proposed):
-   - `GET /days` — index of days that have data (for navigation).
-   - `GET /days/{date}/bundle` — the full per-day bundle.
-   - possibly `GET /days/{date}/summary` — just the summary block (cheap dashboard
-     payload), if the full bundle is too heavy for list/overview views.
-5. **Tests.** FastAPI `TestClient` + the existing DB fixtures; assert the
-   endpoints return the golden-contract shape (reuse `bundle-contract.md` /
-   golden fixture as the oracle).
 
-### Open questions to settle first
+### Next up
 
-- **Build-on-demand vs. pre-built bundles.** Serve `build_bundle(date)` live from
-  the DB per request (simple, always fresh), serve the pre-built
-  `backend/bundles/*.json` files, or build + cache? The builder is cheap, so
-  on-demand is the likely default — confirm.
-- **Payload granularity.** Is the full bundle (with full HR/stage series) fine to
-  ship per request, or do we want the series behind a separate endpoint to keep
-  the day view light? (Ties into the frontend's per-event-on-demand idea.)
-- ~~**Pooling approach.**~~ Resolved: built-in `mariadb.ConnectionPool` (lazy),
-  `DbSession`/`transaction()` for request-scoping, `get_db()` as the seam. See
-  `docs/db-layer.md`.
-- **Auth / CORS.** Single-user personal app — likely no auth (or a simple token)
-  and permissive CORS for the local Vite dev server. Confirm the intended deploy
-  surface (localhost-only vs. exposed).
+1. **Bundle schemas.** Model the bundle payload and sub-objects as Pydantic
+   schemas mirroring `docs/bundle-contract.md`, so the markdown contract becomes
+   an enforced OpenAPI contract the frontend can codegen from.
+2. **Data routers.** Add `GET /days`, `GET /days/{date}/bundle`, and optionally
+   `GET /days/{date}/summary`. The new `daystar/api/routers/` package is the
+   extension point; future endpoints should land as new router modules there.
+3. **Serving strategy.** Decide build-on-demand vs. serving prebuilt
+   `backend/bundles/*.json` vs. build+cache. The bundler is cheap, so on-demand
+   still looks like the likely default.
+4. **Payload granularity.** Decide whether full-day HR/stage series ride with the
+   main bundle or move behind more targeted endpoints if the day view needs a
+   lighter initial payload.
 
 ## Later sprint — React/Vite frontend
 
@@ -107,6 +101,7 @@ stress lane. Day navigation off `GET /days`.
 - `.env` lives at the **repo root** (not `backend/`); `config.py` loads it via `load_dotenv`.
 - DB connects over TCP to **`127.0.0.1:3307`** (host `localhost` would use a unix socket — don't change it back).
 - `daystar_dev` is the dev DB; **`daystar_test`** is the test DB on the same docker MariaDB. `conftest.py` forces `MARIADB_DATABASE=daystar_test` so tests can't touch dev data.
+- API defaults: `API_HOST=127.0.0.1`, `API_PORT=8000`, `API_CORS_ORIGINS=http://localhost:5173`.
 - Commit attribution is disabled (`includeCoAuthoredBy: false`) — no Co-Authored-By / "Generated with" trailers.
 - Gitignored data/artifact dirs: `backend/{assemblies,bundles,workouts,stresscharts}/`.
 - Canonical days: `2026-02-27` (golden bundle fixture); `2026-02-26` carries the new sleep-series format in the dev DB.
@@ -126,3 +121,7 @@ stress lane. Day navigation off `GET /days`.
   take a `DbSession` first arg; writes go through `session.execute`/`execute_many`.
   Don't reintroduce connection-per-query. The pool is **lazy** — never build it at
   import time (the offline unit suite asserts this).
+- API endpoints should inject the DB with `Depends(get_db)` so request handling
+  exercises the same pooled `DbSession` path as the rest of the app. Shared
+  `mariadb.Error` handling lives in `daystar/api/errors.py`; future routers
+  should reuse that convention rather than inventing per-endpoint DB fallbacks.

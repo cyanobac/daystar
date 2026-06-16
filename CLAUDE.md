@@ -17,8 +17,7 @@ frontend yet.
 
 ## Pipeline architecture
 
-Data currently flows through **three** stages, each a runnable module with its own
-CLI:
+Data currently flows through **three** pipeline stages, plus an API serving layer:
 
 The **Oura and Apple pipelines are fully decoupled** — each source has its own
 assemble and import entry point, writing to its own `backend/assemblies/<source>/`
@@ -63,6 +62,16 @@ directory. Run Oura daily (cheap API) and Apple every few days (manual export).
      shape + conventions (series `{start, interval_seconds, items, source}`, the
      HR/HRV "merge in the renderer" contract, sleep classification, summary) are
      documented in **`docs/bundle-contract.md`**.
+
+4. **API** (`daystar/api/`) — a FastAPI app factory + router package that serves
+   the bundled/DB-backed data over HTTP.
+   - `main.py` → `create_app()` + module-level `app`, shared exception handlers,
+     CORS, and router registration.
+   - `routers/health.py` → `GET /health`, using `Depends(get_db)` to exercise the
+     pooled DB seam and report readiness (200 when the DB is reachable, 503 when
+     it is not).
+   - `__main__.py` → dev server entry point (`python -m daystar.api` /
+     `daystar-api`) running uvicorn with reload driven by `DEBUG`.
 
 All current CLIs share the same flag shape (`core/cli_helpers.py:parse_pipeline_flags`):
 `[--force] [--summary] [--dry-run] [--verbose] [START [END [PATH]]]` (Oura takes no
@@ -126,6 +135,10 @@ python -m daystar.importer.stress --summary 2026-02-07 2026-02-28
 python -m daystar.bundler.build --summary 2026-02-27
 python -m daystar.bundler.build --force 2026-02-26 2026-02-28
 
+# API dev server
+python -m daystar.api
+daystar-api
+
 # Tests (run from backend/, venv active)
 pytest                 # fast offline unit tests (default; DB tests deselected)
 pytest -m db           # DB integration tests (auto-skip if daystar_test absent)
@@ -133,7 +146,8 @@ pytest -m db           # DB integration tests (auto-skip if daystar_test absent)
 
 Dependencies and console-script entry points (`daystar-assemble-oura`,
 `daystar-assemble-apple`, `daystar-import-oura`, `daystar-import-apple`,
-`daystar-import-stress`, `daystar-build-bundle`, `daystar-apply-schema`) are
+`daystar-import-stress`, `daystar-build-bundle`, `daystar-apply-schema`,
+`daystar-api`) are
 declared in `backend/pyproject.toml`; `requirements.txt` is a legacy pinned
 freeze.
 
@@ -160,7 +174,9 @@ unit job and a DB job with a MariaDB service.
   `sys.path` hacks or bare `from core...` imports.
 - **Secrets** live in `.env` (loaded once by `daystar/config.py` via `settings`).
   Required keys: `MARIADB_*`, `MARIADB_PORT`, `OURA_TOKEN`, `LOCAL_TZ`, `DEBUG`.
-  Optional: `MARIADB_POOL_SIZE` (connection pool size, default 5). Copy
+  Optional: `MARIADB_POOL_SIZE` (connection pool size, default 5), `API_HOST`
+  (default `127.0.0.1`), `API_PORT` (default `8000`), and
+  `API_CORS_ORIGINS` (comma-separated, default `http://localhost:5173`). Copy
   `.env.example` to start. The DB listens on **3307** on the host.
 - **DB access is pooled + session-scoped** (`core/database.py`, see
   `docs/db-layer.md`): a lazily built connection pool, a `DbSession` unit of work,
@@ -195,7 +211,8 @@ unit job and a DB job with a MariaDB service.
 - **Timestamps** are stored as naive local datetimes; conversion happens in
   `daystar/assembler/common.py:to_naive_local` using `LOCAL_TZ`.
 - **Logging**: library modules use `logging.getLogger(__name__)` for diagnostic
-  output; the two CLI entry points call `core/logging_setup.py:configure_logging()`
-  once at startup. Level is DEBUG when `--verbose` is passed or `DEBUG=true` in the
-  env, else INFO; logs go to stderr. Genuine user-facing output (`--summary` /
-  `--dry-run` reports, `--help`, usage/arg errors) stays as `print()` on stdout.
+  output; CLI entry points and the FastAPI app factory call
+  `core/logging_setup.py:configure_logging()` once at startup. Level is DEBUG
+  when `--verbose` is passed or `DEBUG=true` in the env, else INFO; logs go to
+  stderr. Genuine user-facing CLI output (`--summary` / `--dry-run` reports,
+  `--help`, usage/arg errors) stays as `print()` on stdout.
