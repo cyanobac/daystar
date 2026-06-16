@@ -90,16 +90,46 @@ pytest -m db                                      # DB tests (need daystar_test;
      string was being JSON-parsed into a giant int; now left raw, like
      `hypnogram`) and enriched `summary.sleep` with `primary_window`,
      `primary_stage_minutes`, efficiency, and avg/lowest HR/HRV.
-   - **Open questions for part (b)** (discuss before coding):
-     - `series.motion` is still a raw digit string for sleeps vs a `{start,
-       interval_seconds, items}` dict for sessions — decide whether sleep
-       motion/hypnogram should be decoded into epoch-aligned arrays.
-     - `summary.physiology` is HR-only and Apple-only — add HRV aggregation
-       and/or merge Oura HR/HRV?
-     - `timeseries.stress_bins` / `stress_summary` query tables nothing
-       populates (always empty) — drop from the contract or populate a simple
-       zone rollup from `oura_metrics`?
-     - `sleep.primary_id` indirection vs embedding a resolved `primary` object.
+   - **Part (b) decisions (agreed — not yet implemented):**
+     - **Sleep motion/hypnogram → JSON series at import time.** Both are
+       30-second-epoch strings of codes `1–4` (Oura `sleep_phase_30_sec` /
+       `movement_30_sec`), stored today as bare TEXT so the epoch interval is
+       lost. Fix at the assembler/importer: store them as JSON
+       `{interval, items: [int|null], timestamp}` like `hr_array`/`hrv_array`,
+       capturing the real interval where it's still known. Then the bundler
+       shapes them uniformly via `normalize_series`: `series.motion` becomes one
+       shape everywhere and hypnogram becomes `series.stages` (decoded ints + a
+       documented legend — verify codes against `docs/api-notes/oura.md`, likely
+       `1=deep, 2=light, 3=rem, 4=awake`). This is a small schema change
+       (two TEXT cols → JSON) and permanently kills the digit-string→int bug
+       class. (Bundler-side interval inference was considered and rejected as
+       fragile.)
+     - **Physiology summary = day-level scalars, HR + HRV (merged timeseries
+       deferred).**
+       - `physiology.hr = {min, max, avg}`: `min`/`max` over the **union** of
+         all HR observations (Apple background samples + sleep/session/workout
+         arrays); `avg` from **Apple background daily samples only** (evenly
+         spaced → unbiased baseline; averaging the union would bias toward the
+         densest source). The real time-weighted avg belongs to the future
+         merged series.
+       - `physiology.hrv = {min, max, avg}` over **Oura sleep + session HRV
+         arrays** (the only HRV traces). Surface Apple's daily SDNN separately as
+         `physiology.hrv_sdnn_daily` (= `apple_hrv_sdnn`) — do not fold a lone
+         scalar into a distribution.
+       - **Apple HRV finding:** the Apple export carries HRV only as a single
+         daily `hrvSDNN` scalar (already in `apple_metrics.apple_hrv_sdnn`).
+         There is **no Apple HRV timeseries**.
+       - The merged "highest-resolution-wins" HR lane (event HR preferred over
+         Apple background where they overlap) stays a deferred derived
+         `timeseries.hr` field, built after the basic bundle is stable.
+     - **Keep `sleep.primary_id` id-based design.** `sleep.all` stays the single
+       canonical, chronologically-sorted list; `primary_id`/`nap_ids`/
+       `carryover_ids` index into it (no duplication / no drift). Resolution in
+       React is one line. Escape hatch if it proves annoying in the UI: embed
+       resolved objects and drop `all`.
+   - **Still open:** `timeseries.stress_bins` / `stress_summary` query tables
+     nothing populates (always empty) — drop from the contract or populate a
+     simple zone rollup from `oura_metrics`? (Discussing next.)
 3. **Phase 8 — API groundwork** before the React/Vite frontend: FastAPI + Pydantic contract, a repository/query layer, and a pooled/request-scoped DB connection to replace the connection-per-query in `core/database.py`. The bundle builder is the first consumer that will benefit from that refactor; add a real injection seam there (today the only test seam is env vars).
 
 ## Gotchas / things to remember
