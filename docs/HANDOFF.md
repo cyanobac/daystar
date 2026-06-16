@@ -51,11 +51,22 @@ pytest -m db                                      # DB tests (need daystar_test;
 ## What's next (prioritized)
 
 1. **Grow the test suite** (the scaffold is ready; `db_cursor` fixture rolls back):
-   - `common.to_naive_local` / `normalize_daily_hr_block` (timestamp + HR-sample circadian bucketing).
-   - `metrics_helpers` per-source builders and `import_oura_metrics` / `import_apple_metrics` upsert idempotency (use `db_cursor`).
-   - Capture a golden Oura API response + the Apple `workouts_2025-03-25.json` into `tests/fixtures/` to back assembler-level tests.
-   - Add bundler-specific tests around query shaping / contract evolution as the bundle gets richer.
+   - ✅ `common` timestamp/time-series normalization (`to_naive_local`,
+     `normalize_timeseries_array`, `normalize_hr_array`, `normalize_daily_hr_block`,
+     `serialize_for_json`) — `tests/unit/assembler/test_common.py`.
+   - ✅ `metrics_helpers` per-source builders + `parse_any_timestamp` +
+     `extract_daily_hr_samples` circadian bucketing — `tests/unit/importer/test_metrics_helpers.py`.
+   - ✅ `import_oura_metrics` / `import_apple_metrics` upsert idempotency, `--force`
+     deletes, empty-row skip, and `daily_hr_samples` side-write — DB test
+     `tests/db/test_import_metrics.py` (uses `db_cursor`).
+   - TODO: capture a golden Oura API response + the Apple `workouts_2025-03-25.json`
+     into `tests/fixtures/` to back assembler-level tests.
+   - TODO: add bundler-specific tests around query shaping / contract evolution as
+     the bundle gets richer.
    - Consider adding a linter/formatter (ruff) — none configured yet.
+   - Note: `parse_any_timestamp`'s manual Z-stripping / strptime fallbacks are dead
+     code on Python 3.12 (`datetime.fromisoformat` handles `Z` + offsets + fractional
+     seconds natively, returning *aware* datetimes); the tests characterize this.
 2. **Phase 7 — bundle contract hardening**: refine which event/series fields belong in the canonical day bundle, decide whether to expose merged HR/HRV traces in addition to source-native arrays, and add a golden bundle fixture for `2026-02-27` once the shape settles.
 3. **Phase 8 — API groundwork** before the React/Vite frontend: FastAPI + Pydantic contract, a repository/query layer, and a pooled/request-scoped DB connection to replace the connection-per-query in `core/database.py`. The bundle builder is the first consumer that will benefit from that refactor; add a real injection seam there (today the only test seam is env vars).
 
