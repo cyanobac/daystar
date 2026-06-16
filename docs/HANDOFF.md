@@ -11,7 +11,10 @@ left off and what's next" note.
 Phases 1–5 (and 7) complete; Phase 6 (tests + CI) started. Both Oura and Apple
 pipelines are decoupled and verified end-to-end against the dev DB with real
 data. A **Phase 7 bundler** now builds semantic per-day JSON bundles from
-the imported DB state -- intended to be ingested by a future renderer. 
+the imported DB state -- intended to be ingested by a future renderer.
+A **3rd data source** (OCR'd Oura "Daytime Stress" zone CSVs → `stress_samples`,
+`daystar-import-stress`) is now imported and wired into the bundle
+(`timeseries.stress_samples` + derived `summary.stress`).
 The codebase is the `daystar` package under `backend/`.
 
 ### Commits this rebuild (newest first)
@@ -127,7 +130,11 @@ pytest -m db                                      # DB tests (need daystar_test;
        `carryover_ids` index into it (no duplication / no drift). Resolution in
        React is one line. Escape hatch if it proves annoying in the UI: embed
        resolved objects and drop `all`.
-   - **Stress Levels (3rd data source) — agreed design (not yet implemented):**
+   - **Stress Levels (3rd data source) — ✅ IMPLEMENTED** (schema `stress_samples`,
+     `daystar/importer/stress.py` / `daystar-import-stress`, bundle
+     `timeseries.stress_samples` + `summary.stress`, `sources.stress` flag; 20
+     historical charts backfilled 2026-02-07→03-01; unit+DB tests added). Design
+     as built:
      - **Source:** 15-min "Daytime Stress" zones are not in the Oura API; the
        user OCRs app screenshots (OpenCV dots + tesseract for chart start/end)
        into `backend/stresscharts/stress_zones_YYYY-MM-DD.csv` (`timestamp,zone`;

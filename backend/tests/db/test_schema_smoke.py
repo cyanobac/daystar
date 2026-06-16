@@ -17,6 +17,7 @@ EXPECTED_TABLES = {
     "apple_metrics",
     "derived_metrics",
     "daily_hr_samples",
+    "stress_samples",
 }
 
 

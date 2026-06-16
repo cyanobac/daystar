@@ -157,19 +157,9 @@ def normalize_daily_hr_sample(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def normalize_stress_bin(row: dict[str, Any]) -> dict[str, Any]:
+def normalize_stress_sample(row: dict[str, Any]) -> dict[str, Any]:
     return {
-        "index": row.get("bin_index"),
+        "timestamp": row.get("sample_ts"),
         "zone": row.get("zone"),
-    }
-
-
-def normalize_stress_summary(row: dict[str, Any] | None) -> dict[str, Any] | None:
-    if row is None:
-        return None
-
-    return {
-        key: value
-        for key, value in row.items()
-        if key != "day_id"
+        "source": row.get("source"),
     }

@@ -223,32 +223,13 @@ def fetch_daily_hr_samples_for_day(day: date) -> list[dict[str, Any]]:
     )
 
 
-def fetch_stress_bins_for_day(day: date) -> list[dict[str, Any]]:
+def fetch_stress_samples_for_day(day: date) -> list[dict[str, Any]]:
     return db_query(
         """
-        SELECT bin_index, zone
-        FROM daily_stress_bins
-        WHERE day_id = ?
-        ORDER BY bin_index
+        SELECT day, sample_ts, zone, source
+        FROM stress_samples
+        WHERE day = ?
+        ORDER BY sample_ts
         """,
         (day,),
-    )
-
-
-def fetch_stress_summary_for_day(day: date) -> dict[str, Any] | None:
-    return db_query(
-        """
-        SELECT
-            day_id,
-            stressed_minutes,
-            engaged_minutes,
-            relaxed_minutes,
-            restored_minutes,
-            dominant_zone,
-            transition_count
-        FROM daily_stress_summary
-        WHERE day_id = ?
-        """,
-        (day,),
-        fetch="one",
     )

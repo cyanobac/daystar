@@ -5,9 +5,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Overview
 
 Daystar is a personal health/fitness data aggregator. It pulls sleep, meditation
-sessions, and daily metrics from the **Oura** cloud API, and workouts + heart-rate
-data from **Apple Health** (exported as JSON files), then normalizes everything into
-a MariaDB database keyed by a custom **circadian day**.
+sessions, and daily metrics from the **Oura** cloud API, workouts + heart-rate
+data from **Apple Health** (exported as JSON files), and 15-minute **stress zones**
+from OCR'd Oura app screenshots (CSV), then normalizes everything into a MariaDB
+database keyed by a custom **circadian day**.
 
 All Python code lives in the **`daystar` package** under `backend/daystar/`
 (Python 3.12), installed editable via `backend/pyproject.toml`. All imports are
@@ -40,11 +41,19 @@ directory. Run Oura daily (cheap API) and Apple every few days (manual export).
    - `oura.py` → `import_sleeps`, `import_sessions`, `import_oura_metrics`.
    - `apple.py` → `import_workouts`, `import_apple_metrics` (+ `daily_hr_samples`).
    - `--force` deletes existing rows before re-inserting.
+   - `stress.py` is the **3rd source** and the exception to the runner/`--force`
+     model: it reads OCR'd `backend/stresscharts/stress_zones_YYYY-MM-DD.csv`
+     directly (no assemble step — the CSV is the assembled artifact) and buckets
+     each 15-min point to its own circadian day. Because a chart spans the 04:00
+     boundary (one file feeds two circadian days, one day draws from two files),
+     it does an **idempotent additive upsert on `sample_ts` (last-wins)** into
+     `stress_samples` — never a destructive day-delete, so `--force` is a no-op.
 
 3. **Bundler** (`daystar/bundler/`) — reads the imported DB state and writes one
    semantic JSON bundle per circadian day to `backend/bundles/bundle_YYYY-MM-DD.json`.
    - `build.py` (`build_bundle`) → cross-source day payload with semantic events,
-     per-source metrics, stress/day-HR timeseries, and summary metadata.
+     per-source metrics, `timeseries.daily_hr_samples` + `timeseries.stress_samples`,
+     and summary metadata (incl. a derived `summary.stress` zone rollup).
    - `runner.py` → CLI scaffolding mirroring the assembler/importer flags.
    - This is the contract layer meant to feed the future API/frontend; it should
      stay timestamp-based and avoid old TUI bin/renderer assumptions.
@@ -56,7 +65,7 @@ default to today; one date means a single day; `END` is inclusive.
 
 `daystar/core/` holds shared infrastructure: `database.py` (MariaDB connection +
 `db_query`/`db_insert`/`db_execute` helpers), `circadian.py`, `cli_helpers.py`,
-`paths.py` (`assemblies_dir`, `bundles_dir`), and `logging_setup.py`.
+`paths.py` (`assemblies_dir`, `bundles_dir`, `stresscharts_dir`), and `logging_setup.py`.
 
 ## The circadian day (central design concept)
 
@@ -91,6 +100,10 @@ python -m daystar.assembler.apple --dry-run --verbose 2026-02-10 2026-02-13
 python -m daystar.importer.oura --force 2026-02-14
 python -m daystar.importer.apple --force 2026-02-14
 
+# Stage 2 (3rd source): import OCR'd stress CSVs (ad-hoc; idempotent upsert)
+python -m daystar.importer.stress 2026-02-19            # one chart file
+python -m daystar.importer.stress --summary 2026-02-07 2026-02-28
+
 # Stage 3: build semantic per-day bundles from the DB
 python -m daystar.bundler.build --summary 2026-02-27
 python -m daystar.bundler.build --force 2026-02-26 2026-02-28
@@ -102,9 +115,9 @@ pytest -m db           # DB integration tests (auto-skip if daystar_test absent)
 
 Dependencies and console-script entry points (`daystar-assemble-oura`,
 `daystar-assemble-apple`, `daystar-import-oura`, `daystar-import-apple`,
-`daystar-build-bundle`, `daystar-apply-schema`) are declared in
-`backend/pyproject.toml`; `requirements.txt` is a legacy pinned freeze. No linter
-or formatter is configured yet.
+`daystar-import-stress`, `daystar-build-bundle`, `daystar-apply-schema`) are
+declared in `backend/pyproject.toml`; `requirements.txt` is a legacy pinned
+freeze. No linter or formatter is configured yet.
 
 **Tests** (pytest, config in `backend/pyproject.toml`) live in `backend/tests/`
 mirroring the package layout. Offline unit tests run by default; DB tests are
@@ -135,6 +148,12 @@ unit job and a DB job with a MariaDB service.
   second-pass stats (z/mean7/std7), which is created but not yet populated. These
   replaced the old monolithic `daily_metrics` table. `daily_hr_samples` holds raw
   Apple HR samples.
+- **Stress samples**: `stress_samples` (raw timestamped 15-min zone points,
+  modeled on `daily_hr_samples`, `UNIQUE(sample_ts)`) is the single source of
+  truth for stress. The Nightstar `daily_stress` / `daily_stress_bins` /
+  `daily_stress_summary` trio was redundant + renderer-coupled and has been
+  dropped; the 96-bin grid and per-day rollup are now **derived** (`summary.stress`
+  in the bundler), never stored.
 - **Bundles are DB-derived artifacts**: `backend/bundles/` holds per-day
   cross-source JSON payloads built from the imported tables. Keep this contract
   semantic and timestamp-based; do not reintroduce pre-rendered TUI/chart shapes.

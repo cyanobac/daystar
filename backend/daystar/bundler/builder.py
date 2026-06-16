@@ -33,10 +33,11 @@ def _is_coffee_event(event: dict) -> bool:
     return event.get("food", {}).get("id") == 1 or food_name == "coffee" or food_type == "coffee"
 
 
-def _sources_present(*, sleeps, sessions, workouts, oura_metrics, apple_metrics, daily_hr_samples) -> dict[str, bool]:
+def _sources_present(*, sleeps, sessions, workouts, oura_metrics, apple_metrics, daily_hr_samples, stress_samples) -> dict[str, bool]:
     return {
         "oura": bool(sleeps or sessions or oura_metrics),
         "apple": bool(workouts or apple_metrics or daily_hr_samples),
+        "stress": bool(stress_samples),
     }
 
 
@@ -64,8 +65,10 @@ def build_bundle(day: date | datetime | str) -> Bundle:
         normalize.normalize_daily_hr_sample(row)
         for row in queries.fetch_daily_hr_samples_for_day(day_value)
     ]
-    stress_bins = [normalize.normalize_stress_bin(row) for row in queries.fetch_stress_bins_for_day(day_value)]
-    stress_summary = normalize.normalize_stress_summary(queries.fetch_stress_summary_for_day(day_value))
+    stress_samples = [
+        normalize.normalize_stress_sample(row)
+        for row in queries.fetch_stress_samples_for_day(day_value)
+    ]
 
     bundle: Bundle = {
         "bundle_version": "v1",
@@ -80,6 +83,7 @@ def build_bundle(day: date | datetime | str) -> Bundle:
             oura_metrics=oura_metrics,
             apple_metrics=apple_metrics,
             daily_hr_samples=daily_hr_samples,
+            stress_samples=stress_samples,
         ),
         "sleep": classify_sleep_periods(sleeps, day_start, day_end),
         "sessions": sessions,
@@ -95,8 +99,7 @@ def build_bundle(day: date | datetime | str) -> Bundle:
         },
         "timeseries": {
             "daily_hr_samples": daily_hr_samples,
-            "stress_bins": stress_bins,
-            "stress_summary": stress_summary,
+            "stress_samples": stress_samples,
         },
     }
     bundle["summary"] = build_summary(bundle)

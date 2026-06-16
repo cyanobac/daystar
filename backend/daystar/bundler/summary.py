@@ -28,6 +28,44 @@ def _seconds_to_minutes(seconds) -> int | None:
     return int(seconds // 60)
 
 
+STRESS_ZONES = ("stressed", "engaged", "relaxed", "restored")
+STRESS_SAMPLE_MINUTES = 15
+
+
+def build_stress_summary(stress_samples: list[dict[str, Any]]) -> dict[str, Any]:
+    """Roll up the 15-minute stress points into a per-day summary.
+
+    Each sample represents a 15-minute slot. ``transition_count`` counts zone
+    changes between chronologically consecutive samples (the query orders by
+    timestamp); gaps between samples are not bridged.
+    """
+    zone_minutes = {zone: 0 for zone in STRESS_ZONES}
+    transitions = 0
+    prev_zone = None
+
+    for sample in stress_samples:
+        zone = sample.get("zone")
+        if zone in zone_minutes:
+            zone_minutes[zone] += STRESS_SAMPLE_MINUTES
+        if prev_zone is not None and zone != prev_zone:
+            transitions += 1
+        prev_zone = zone
+
+    dominant_zone = (
+        max(zone_minutes, key=lambda zone: zone_minutes[zone])
+        if any(zone_minutes.values())
+        else None
+    )
+
+    return {
+        "sample_count": len(stress_samples),
+        "coverage_minutes": len(stress_samples) * STRESS_SAMPLE_MINUTES,
+        "zone_minutes": zone_minutes,
+        "dominant_zone": dominant_zone,
+        "transition_count": transitions,
+    }
+
+
 def _sleep_stage_minutes(sleep: dict[str, Any]) -> dict[str, int | None]:
     durations = sleep.get("durations") or {}
     return {
@@ -73,6 +111,7 @@ def build_summary(bundle: dict[str, Any]) -> dict[str, Any]:
     sessions = bundle["sessions"]
     work_sessions = bundle["work"]
     daily_hr_samples = bundle["timeseries"]["daily_hr_samples"]
+    stress_samples = bundle["timeseries"]["stress_samples"]
 
     hr_values = [sample["bpm"] for sample in daily_hr_samples if sample.get("bpm") is not None]
 
@@ -119,4 +158,5 @@ def build_summary(bundle: dict[str, Any]) -> dict[str, Any]:
             "max_hr": max(hr_values) if hr_values else None,
             "avg_hr": (sum(hr_values) / len(hr_values)) if hr_values else None,
         },
+        "stress": build_stress_summary(stress_samples),
     }

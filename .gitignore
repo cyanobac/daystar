@@ -2,6 +2,7 @@
 assemblies/
 bundles/
 workouts/
+stresscharts/
 .venv/
 
 # Python build / bytecode artifacts

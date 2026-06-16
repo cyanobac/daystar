@@ -6,7 +6,38 @@ HR/HRV pulled from the classified primary sleep.
 
 from datetime import date, datetime
 
-from daystar.bundler.summary import _sleep_stage_minutes, build_summary, classify_sleep_periods
+from daystar.bundler.summary import (
+    _sleep_stage_minutes,
+    build_stress_summary,
+    build_summary,
+    classify_sleep_periods,
+)
+
+
+def _stress(zone):
+    return {"zone": zone, "timestamp": None, "source": "oura_screenshot"}
+
+
+def test_build_stress_summary_rolls_up_zone_minutes_and_transitions():
+    samples = [_stress(z) for z in ["relaxed", "relaxed", "engaged", "engaged", "relaxed", "stressed"]]
+
+    summary = build_stress_summary(samples)
+
+    assert summary["sample_count"] == 6
+    assert summary["coverage_minutes"] == 90
+    assert summary["zone_minutes"] == {"stressed": 15, "engaged": 30, "relaxed": 45, "restored": 0}
+    assert summary["dominant_zone"] == "relaxed"
+    # relaxed->engaged->relaxed->stressed = 3 changes (consecutive repeats ignored).
+    assert summary["transition_count"] == 3
+
+
+def test_build_stress_summary_empty():
+    summary = build_stress_summary([])
+    assert summary["sample_count"] == 0
+    assert summary["coverage_minutes"] == 0
+    assert summary["dominant_zone"] is None
+    assert summary["transition_count"] == 0
+    assert summary["zone_minutes"] == {"stressed": 0, "engaged": 0, "relaxed": 0, "restored": 0}
 
 
 def _sleep(period_id, start, end, *, sleep_seconds, **durations_and_metrics):
@@ -36,7 +67,7 @@ def _bundle_with_sleeps(sleeps, day_start, day_end):
         "meals": [],
         "coffee": [],
         "notes": [],
-        "timeseries": {"daily_hr_samples": []},
+        "timeseries": {"daily_hr_samples": [], "stress_samples": []},
     }
 
 

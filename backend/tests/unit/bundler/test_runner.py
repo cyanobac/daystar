@@ -24,7 +24,7 @@ def test_run_bundler_writes_bundle_file(tmp_path):
                 "work": [],
                 "sources": {"oura": False, "apple": False},
                 "metrics": {"oura": None, "apple": None, "derived": None},
-                "timeseries": {"daily_hr_samples": [], "stress_bins": [], "stress_summary": None},
+                "timeseries": {"daily_hr_samples": [], "stress_samples": []},
                 "summary": {
                     "sleep": {"primary_minutes": None},
                     "physiology": {"daily_hr_sample_count": 0},

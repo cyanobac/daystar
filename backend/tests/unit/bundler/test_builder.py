@@ -78,13 +78,19 @@ def test_build_bundle_classifies_sleep_and_summarizes(monkeypatch):
             {"sample_ts": _dt(4, 10), "bpm": 70, "source": "apple_daily"},
         ],
     )
-    monkeypatch.setattr(builder.queries, "fetch_stress_bins_for_day", lambda *_args: [{"bin_index": 0, "zone": "relaxed"}])
-    monkeypatch.setattr(builder.queries, "fetch_stress_summary_for_day", lambda *_args: {"dominant_zone": "relaxed"})
+    monkeypatch.setattr(
+        builder.queries,
+        "fetch_stress_samples_for_day",
+        lambda *_args: [
+            {"sample_ts": _dt(14, 0), "zone": "relaxed", "source": "oura_screenshot"},
+            {"sample_ts": _dt(14, 15), "zone": "engaged", "source": "oura_screenshot"},
+        ],
+    )
 
     bundle = builder.build_bundle(date(2026, 2, 27))
 
     assert bundle["bundle_version"] == "v1"
-    assert bundle["sources"] == {"oura": True, "apple": True}
+    assert bundle["sources"] == {"oura": True, "apple": True, "stress": True}
     assert bundle["sleep"]["primary_id"] == "main"
     assert bundle["sleep"]["nap_ids"] == ["nap"]
     assert bundle["sleep"]["carryover_ids"] == ["next"]
@@ -101,3 +107,8 @@ def test_build_bundle_classifies_sleep_and_summarizes(monkeypatch):
     assert bundle["summary"]["physiology"]["avg_hr"] == 65.0
     assert "day" not in bundle["metrics"]["oura"]
     assert bundle["timeseries"]["daily_hr_samples"][0]["timestamp"] == _dt(4, 5)
+    assert bundle["sources"]["stress"] is True
+    assert bundle["timeseries"]["stress_samples"][0]["zone"] == "relaxed"
+    assert bundle["summary"]["stress"]["sample_count"] == 2
+    assert bundle["summary"]["stress"]["transition_count"] == 1
+    assert bundle["summary"]["stress"]["dominant_zone"] in {"relaxed", "engaged"}

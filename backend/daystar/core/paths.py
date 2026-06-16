@@ -11,6 +11,9 @@ ASSEMBLIES_ROOT = os.path.join(_BACKEND_DIR, "assemblies")
 # Root for bundled per-day JSON built from the imported DB state.
 BUNDLES_ROOT = os.path.join(_BACKEND_DIR, "bundles")
 
+# OCR'd Oura "Daytime Stress" screenshot CSVs (3rd, ad-hoc data source).
+STRESSCHARTS_ROOT = os.path.join(_BACKEND_DIR, "stresscharts")
+
 
 def assemblies_dir(source: str) -> str:
     """Absolute path to the assembly dir for a source, e.g. backend/assemblies/oura."""
@@ -20,3 +23,8 @@ def assemblies_dir(source: str) -> str:
 def bundles_dir() -> str:
     """Absolute path to backend/bundles/."""
     return BUNDLES_ROOT
+
+
+def stresscharts_dir() -> str:
+    """Absolute path to backend/stresscharts/ (OCR'd stress CSVs)."""
+    return STRESSCHARTS_ROOT

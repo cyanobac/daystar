@@ -248,6 +248,39 @@ CREATE TABLE IF NOT EXISTS daily_hr_samples (
 );
 
 -- ============================================================================
+-- STRESS SAMPLES (3rd data source: OCR'd Oura "Daytime Stress" screenshots)
+-- 15-minute stress zones are not exposed by the Oura API, so they are scraped
+-- from app screenshots into backend/stresscharts/stress_zones_YYYY-MM-DD.csv and
+-- imported here. A single chart spans the 04:00 boundary, so each point is
+-- bucketed to its own circadian day by sample_ts (find_circadian_day). The
+-- importer upserts on sample_ts (last-wins), so re-importing is additive and a
+-- circadian day assembled from two files is never wiped. Modeled on
+-- daily_hr_samples. The 96-bin grid and per-day rollup are derived in the
+-- bundler, not stored.
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS stress_samples (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    -- Circadian day anchor (04:00 rule), denormalized for fast day fetches.
+    day DATE NOT NULL,
+
+    -- Timestamp of the 15-minute stress point (naive local datetime).
+    sample_ts DATETIME NOT NULL,
+
+    -- One of: 'stressed', 'engaged', 'relaxed', 'restored'.
+    zone VARCHAR(16) NOT NULL,
+
+    -- Provenance of the sample.
+    source VARCHAR(32) DEFAULT 'oura_screenshot',
+
+    -- sample_ts is unique because its circadian day is a pure function of it,
+    -- which the importer relies on for the last-wins upsert.
+    UNIQUE KEY uq_sample_ts (sample_ts),
+    INDEX idx_day (day),
+    INDEX idx_day_ts (day, sample_ts)
+);
+
+-- ============================================================================
 -- NOTES TABLE
 -- Stores the actual note content with automatic timestamps
 -- ============================================================================
@@ -396,57 +429,15 @@ CREATE TABLE IF NOT EXISTS work_sessions (
 );
 
 
-CREATE TABLE IF NOT EXISTS daily_stress (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-
-    -- Foreign key to the circadian day
-    day_id DATE NOT NULL,
-
-    -- Minute offsets from circadian_start (0–1439)
-    start_minute INT NOT NULL,
-    end_minute INT NOT NULL,
-
-    -- One of: 'stressed', 'engaged', 'relaxed', 'restored'
-    zone VARCHAR(20) NOT NULL,
-
-    -- Provenance
-    source VARCHAR(32) DEFAULT 'extractor',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
-    INDEX (day_id),
-    INDEX (start_minute),
-    INDEX (zone)
-);
-
-CREATE TABLE IF NOT EXISTS daily_stress_bins (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-
-    day_id DATE NOT NULL,
-
-    -- 0–95 (each = 15‑minute bin)
-    bin_index INT NOT NULL,
-
-    -- Zone for this bin
-    zone VARCHAR(20) NOT NULL,
-
-    -- Provenance
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
-    UNIQUE KEY (day_id, bin_index),
-    INDEX (zone)
-);
-
-CREATE TABLE IF NOT EXISTS daily_stress_summary (
-    day_id DATE PRIMARY KEY,
-
-    stressed_minutes INT DEFAULT 0,
-    engaged_minutes INT DEFAULT 0,
-    relaxed_minutes INT DEFAULT 0,
-    restored_minutes INT DEFAULT 0,
-
-    -- Derived metrics
-    dominant_zone VARCHAR(20),
-    transition_count INT DEFAULT 0,
-
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+-- ============================================================================
+-- Legacy Nightstar stress tables, superseded by stress_samples above.
+-- daily_stress and daily_stress_bins were redundant (raw minute-offset rows vs
+-- the same data collapsed to a 96-bin index), and daily_stress_summary was a
+-- materialized rollup — all three were renderer-coupled. Stress is now stored
+-- as raw timestamped points (stress_samples) with bins/summary derived in the
+-- bundler. These DROPs are transitional and can be removed once every database
+-- has been migrated.
+-- ============================================================================
+DROP TABLE IF EXISTS daily_stress;
+DROP TABLE IF EXISTS daily_stress_bins;
+DROP TABLE IF EXISTS daily_stress_summary;
