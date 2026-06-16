@@ -59,8 +59,19 @@ pytest -m db                                      # DB tests (need daystar_test;
    - ✅ `import_oura_metrics` / `import_apple_metrics` upsert idempotency, `--force`
      deletes, empty-row skip, and `daily_hr_samples` side-write — DB test
      `tests/db/test_import_metrics.py` (uses `db_cursor`).
-   - TODO: capture a golden Oura API response + the Apple `workouts_2025-03-25.json`
-     into `tests/fixtures/` to back assembler-level tests.
+   - ✅ Golden fixtures + assembler-level tests:
+     - Oura raw API responses for the **2026-06-04** circadian day captured under
+       `tests/fixtures/oura/` (`sleep/session/daily_readiness/daily_stress.json`) —
+       a rich day (overnight + nap + a sleep waking 00:13 that keys back to 06-03 +
+       an end+1 crossover). `tests/unit/assembler/test_fetch_oura_golden.py` patches
+       `fetch_oura_range` with these and asserts the wake-/start-time bucketing.
+     - Apple `workouts_2025-03-25.json` (walking workout + 524 daily HR samples)
+       copied to `tests/fixtures/apple/`; `test_fetch_apple_golden.py` runs the
+       workout/daily_hr loaders against it fully offline.
+     - To re-capture the Oura fixtures: `fetch_oura_range(<endpoint>, date(2026,6,3),
+       date(2026,6,5))` for each of the four endpoints, dump `{"data": [...]}`.
+     - Note: these fixtures contain real biometric values for those days (committed
+       intentionally as the golden reference).
    - TODO: add bundler-specific tests around query shaping / contract evolution as
      the bundle gets richer.
    - Consider adding a linter/formatter (ruff) — none configured yet.

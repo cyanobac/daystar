@@ -1,0 +1,32 @@
+{
+  "data": [
+    {
+      "day": "2026-06-03",
+      "day_summary": "normal",
+      "id": "cd1c9585-de29-463f-9e05-e1de3d61d470",
+      "recovery_high": 1800,
+      "stress_high": 2700
+    },
+    {
+      "day": "2026-06-04",
+      "day_summary": "normal",
+      "id": "33437b7f-77da-4aa3-aafc-8e5a388fdd3f",
+      "recovery_high": 900,
+      "stress_high": 1800
+    },
+    {
+      "day": "2026-06-05",
+      "day_summary": "normal",
+      "id": "51edc319-1c88-4eb2-85aa-ece1a348df45",
+      "recovery_high": 1800,
+      "stress_high": 4500
+    },
+    {
+      "day": "2026-06-06",
+      "day_summary": "stressful",
+      "id": "b2cbf3cc-6686-4a42-a503-d520a11bd094",
+      "recovery_high": 1800,
+      "stress_high": 5400
+    }
+  ]
+}
