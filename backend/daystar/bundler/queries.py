@@ -74,7 +74,11 @@ def fetch_sleeps_for_window(day_start: datetime, day_end: datetime) -> list[dict
         """,
         (day_start, day_end),
     )
-    return _normalize_rows(rows, ("hr_array", "hrv_array", "motion_array"))
+    # NOTE: sleeps.motion_array is a TEXT per-epoch digit string (e.g. "2332…"),
+    # not JSON like the session/workout arrays. Running it through the JSON
+    # decoder would parse that string into a giant integer, so it stays raw and
+    # is excluded from the decode list here (hypnogram is likewise left raw).
+    return _normalize_rows(rows, ("hr_array", "hrv_array"))
 
 
 def fetch_sessions_for_window(day_start: datetime, day_end: datetime) -> list[dict[str, Any]]:

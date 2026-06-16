@@ -72,13 +72,34 @@ pytest -m db                                      # DB tests (need daystar_test;
        date(2026,6,5))` for each of the four endpoints, dump `{"data": [...]}`.
      - Note: these fixtures contain real biometric values for those days (committed
        intentionally as the golden reference).
-   - TODO: add bundler-specific tests around query shaping / contract evolution as
-     the bundle gets richer.
+   - ✅ Bundler query/summary shaping tests: `tests/unit/bundler/test_queries.py`
+     (JSON-decode path + the sleep `motion_array` regression) and
+     `test_summary.py` (enriched `summary.sleep` architecture).
    - Consider adding a linter/formatter (ruff) — none configured yet.
    - Note: `parse_any_timestamp`'s manual Z-stripping / strptime fallbacks are dead
      code on Python 3.12 (`datetime.fromisoformat` handles `Z` + offsets + fractional
      seconds natively, returning *aware* datetimes); the tests characterize this.
 2. **Phase 7 — bundle contract hardening**: refine which event/series fields belong in the canonical day bundle, decide whether to expose merged HR/HRV traces in addition to source-native arrays, and add a golden bundle fixture for `2026-02-27` once the shape settles.
+   - **Bundler review (done):** most of Pass B was already implemented — DTO
+     normalization (`normalize.py`), primary/nap/carryover classification by id,
+     source flags, and `hr`/`hrv` series wrapping. The committed-looking
+     `backend/bundles/bundle_2026-02-26.json` is a **gitignored local artifact**
+     and was stale (pre-`normalize.py`); regenerate with
+     `python -m daystar.bundler.build --force <DAY>` rather than trusting it.
+   - **Done in part (a):** fixed the sleep `motion_array` corruption (TEXT digit
+     string was being JSON-parsed into a giant int; now left raw, like
+     `hypnogram`) and enriched `summary.sleep` with `primary_window`,
+     `primary_stage_minutes`, efficiency, and avg/lowest HR/HRV.
+   - **Open questions for part (b)** (discuss before coding):
+     - `series.motion` is still a raw digit string for sleeps vs a `{start,
+       interval_seconds, items}` dict for sessions — decide whether sleep
+       motion/hypnogram should be decoded into epoch-aligned arrays.
+     - `summary.physiology` is HR-only and Apple-only — add HRV aggregation
+       and/or merge Oura HR/HRV?
+     - `timeseries.stress_bins` / `stress_summary` query tables nothing
+       populates (always empty) — drop from the contract or populate a simple
+       zone rollup from `oura_metrics`?
+     - `sleep.primary_id` indirection vs embedding a resolved `primary` object.
 3. **Phase 8 — API groundwork** before the React/Vite frontend: FastAPI + Pydantic contract, a repository/query layer, and a pooled/request-scoped DB connection to replace the connection-per-query in `core/database.py`. The bundle builder is the first consumer that will benefit from that refactor; add a real injection seam there (today the only test seam is env vars).
 
 ## Gotchas / things to remember

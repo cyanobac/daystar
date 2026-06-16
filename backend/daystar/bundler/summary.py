@@ -22,6 +22,22 @@ def event_minutes(event: dict[str, Any]) -> int | None:
     return _elapsed_minutes(event.get("start"), event.get("end"))
 
 
+def _seconds_to_minutes(seconds) -> int | None:
+    if seconds is None:
+        return None
+    return int(seconds // 60)
+
+
+def _sleep_stage_minutes(sleep: dict[str, Any]) -> dict[str, int | None]:
+    durations = sleep.get("durations") or {}
+    return {
+        "deep": _seconds_to_minutes(durations.get("deep_seconds")),
+        "rem": _seconds_to_minutes(durations.get("rem_seconds")),
+        "light": _seconds_to_minutes(durations.get("light_seconds")),
+        "awake": _seconds_to_minutes(durations.get("awake_seconds")),
+    }
+
+
 def classify_sleep_periods(
     sleeps: list[dict[str, Any]],
     day_start,
@@ -60,11 +76,23 @@ def build_summary(bundle: dict[str, Any]) -> dict[str, Any]:
 
     hr_values = [sample["bpm"] for sample in daily_hr_samples if sample.get("bpm") is not None]
 
+    primary_metrics = (primary_sleep.get("metrics") or {}) if primary_sleep else {}
+
     return {
         "sources": bundle["sources"],
         "sleep": {
             "has_primary": primary_sleep is not None,
             "primary_minutes": sleep_minutes(primary_sleep) if primary_sleep else None,
+            "primary_window": (
+                {"start": primary_sleep.get("start"), "end": primary_sleep.get("end")}
+                if primary_sleep
+                else None
+            ),
+            "primary_stage_minutes": _sleep_stage_minutes(primary_sleep) if primary_sleep else None,
+            "primary_efficiency": primary_metrics.get("efficiency"),
+            "primary_avg_hr": primary_metrics.get("avg_hr"),
+            "primary_avg_hrv": primary_metrics.get("avg_hrv"),
+            "primary_lowest_hr": primary_metrics.get("lowest_hr"),
             "nap_count": len(naps),
             "nap_minutes": sum(sleep_minutes(nap) or 0 for nap in naps),
             "carryover_count": len(bundle["sleep"]["carryover_ids"]),
