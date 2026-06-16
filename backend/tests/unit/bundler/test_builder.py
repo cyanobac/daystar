@@ -109,7 +109,10 @@ def test_build_bundle_classifies_sleep_and_summarizes(monkeypatch):
     assert bundle["summary"]["sessions"]["count"] == 1
     assert bundle["summary"]["workouts"]["total_distance_mi"] == 3.25
     assert bundle["summary"]["physiology"]["daily_hr_sample_count"] == 2
-    assert bundle["summary"]["physiology"]["avg_hr"] == 65.0
+    assert bundle["summary"]["physiology"]["hr"]["min"] == 60
+    assert bundle["summary"]["physiology"]["hr"]["max"] == 70
+    assert bundle["summary"]["physiology"]["hr"]["avg"] == 65.0
+    assert bundle["summary"]["physiology"]["hr"]["sources"] == ["apple_daily"]
     assert "day" not in bundle["metrics"]["oura"]
     assert bundle["timeseries"]["daily_hr_samples"][0]["timestamp"] == _dt(4, 5)
     assert bundle["sources"]["stress"] is True

@@ -8,10 +8,73 @@ from datetime import date, datetime
 
 from daystar.bundler.summary import (
     _sleep_stage_minutes,
+    build_physiology_summary,
     build_stress_summary,
     build_summary,
     classify_sleep_periods,
 )
+
+
+def _series(items):
+    return {"start": None, "interval_seconds": 5.0, "items": items}
+
+
+def _event(hr=None, hrv=None):
+    series = {}
+    if hr is not None:
+        series["hr"] = _series(hr)
+    if hrv is not None:
+        series["hrv"] = _series(hrv)
+    return {"series": series}
+
+
+def test_physiology_hr_minmax_span_sources_but_avg_is_apple_only():
+    daily_hr = [{"bpm": 60}, {"bpm": 70}]                  # apple background, mean 65
+    sleeps = [_event(hr=[50, 110, None])]                  # event extremes, with a gap
+    sessions = [_event(hr=[90], hrv=[40, 20])]
+    workouts = [_event(hr=[160])]
+
+    phys = build_physiology_summary(daily_hr, sleeps, sessions, workouts, apple_metrics=None)
+
+    assert phys["daily_hr_sample_count"] == 2
+    # min/max span every source (50 from sleep, 160 from workout)...
+    assert phys["hr"]["min"] == 50
+    assert phys["hr"]["max"] == 160
+    # ...but avg uses only the evenly-spaced Apple background samples.
+    assert phys["hr"]["avg"] == 65.0
+    assert phys["hr"]["observation_count"] == 6  # 2 + 2 (gap dropped) + 1 + 1
+    assert phys["hr"]["sources"] == ["apple_daily", "sleep", "session", "workout"]
+
+
+def test_physiology_hrv_from_oura_arrays_and_apple_sdnn_separate():
+    sleeps = [_event(hrv=[30, 10])]
+    sessions = [_event(hrv=[40, 20])]
+
+    phys = build_physiology_summary([], sleeps, sessions, [], apple_metrics={"apple_hrv_sdnn": 43.0})
+
+    assert phys["hrv"]["min"] == 10
+    assert phys["hrv"]["max"] == 40
+    assert phys["hrv"]["avg"] == 25.0
+    assert phys["hrv"]["sources"] == ["sleep", "session"]
+    # Apple's lone daily scalar is surfaced separately, not folded into the dist.
+    assert phys["hrv_sdnn_daily"] == 43.0
+
+
+def test_physiology_avg_hr_none_without_apple_background():
+    # HR present only from events -> extremes known, but no unbiased day average.
+    phys = build_physiology_summary([], [_event(hr=[80, 120])], [], [], apple_metrics=None)
+    assert phys["hr"]["min"] == 80
+    assert phys["hr"]["max"] == 120
+    assert phys["hr"]["avg"] is None
+    assert phys["hrv"]["min"] is None
+    assert phys["hrv_sdnn_daily"] is None
+
+
+def test_physiology_all_empty():
+    phys = build_physiology_summary([], [], [], [], apple_metrics=None)
+    assert phys["hr"] == {"min": None, "max": None, "avg": None, "observation_count": 0, "sources": []}
+    assert phys["hrv"]["observation_count"] == 0
+    assert phys["hrv_sdnn_daily"] is None
 
 
 def _stress(zone):
@@ -67,6 +130,7 @@ def _bundle_with_sleeps(sleeps, day_start, day_end):
         "meals": [],
         "coffee": [],
         "notes": [],
+        "metrics": {"oura": None, "apple": None, "derived": None},
         "timeseries": {"daily_hr_samples": [], "stress_samples": []},
     }
 

@@ -66,6 +66,69 @@ def build_stress_summary(stress_samples: list[dict[str, Any]]) -> dict[str, Any]
     }
 
 
+def _series_values(series: Any) -> list[float]:
+    """Numeric items from a normalized series dict, dropping gaps (None)."""
+    if not isinstance(series, dict):
+        return []
+    return [v for v in (series.get("items") or []) if isinstance(v, (int, float))]
+
+
+def _event_series_values(events: list[dict[str, Any]], key: str) -> list[float]:
+    return [v for event in events for v in _series_values((event.get("series") or {}).get(key))]
+
+
+def build_physiology_summary(
+    daily_hr_samples: list[dict[str, Any]],
+    sleeps: list[dict[str, Any]],
+    sessions: list[dict[str, Any]],
+    workouts: list[dict[str, Any]],
+    apple_metrics: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Day-level HR + HRV scalars across sources.
+
+    HR ``min``/``max`` span every source (Apple background samples + sleep,
+    session, and workout arrays), but ``avg`` uses only the evenly-spaced Apple
+    background samples — an unbiased day baseline, since event HR is clustered in
+    a few windows and would skew a naive mean. (A proper time-weighted average
+    belongs to the future merged-resolution HR series.) HRV traces come only from
+    Oura sleep + sessions; Apple's lone daily SDNN scalar is surfaced separately
+    rather than folded into the distribution.
+    """
+    apple_hr = [sample["bpm"] for sample in daily_hr_samples if sample.get("bpm") is not None]
+    hr_by_source = {
+        "apple_daily": apple_hr,
+        "sleep": _event_series_values(sleeps, "hr"),
+        "session": _event_series_values(sessions, "hr"),
+        "workout": _event_series_values(workouts, "hr"),
+    }
+    all_hr = [value for values in hr_by_source.values() for value in values]
+
+    hrv_by_source = {
+        "sleep": _event_series_values(sleeps, "hrv"),
+        "session": _event_series_values(sessions, "hrv"),
+    }
+    all_hrv = [value for values in hrv_by_source.values() for value in values]
+
+    return {
+        "daily_hr_sample_count": len(daily_hr_samples),
+        "hr": {
+            "min": min(all_hr) if all_hr else None,
+            "max": max(all_hr) if all_hr else None,
+            "avg": (sum(apple_hr) / len(apple_hr)) if apple_hr else None,
+            "observation_count": len(all_hr),
+            "sources": [name for name, values in hr_by_source.items() if values],
+        },
+        "hrv": {
+            "min": min(all_hrv) if all_hrv else None,
+            "max": max(all_hrv) if all_hrv else None,
+            "avg": (sum(all_hrv) / len(all_hrv)) if all_hrv else None,
+            "observation_count": len(all_hrv),
+            "sources": [name for name, values in hrv_by_source.items() if values],
+        },
+        "hrv_sdnn_daily": (apple_metrics or {}).get("apple_hrv_sdnn"),
+    }
+
+
 def _sleep_stage_minutes(sleep: dict[str, Any]) -> dict[str, int | None]:
     durations = sleep.get("durations") or {}
     return {
@@ -113,8 +176,6 @@ def build_summary(bundle: dict[str, Any]) -> dict[str, Any]:
     daily_hr_samples = bundle["timeseries"]["daily_hr_samples"]
     stress_samples = bundle["timeseries"]["stress_samples"]
 
-    hr_values = [sample["bpm"] for sample in daily_hr_samples if sample.get("bpm") is not None]
-
     primary_metrics = (primary_sleep.get("metrics") or {}) if primary_sleep else {}
 
     return {
@@ -152,11 +213,12 @@ def build_summary(bundle: dict[str, Any]) -> dict[str, Any]:
             "count": len(work_sessions),
             "total_minutes": sum(event_minutes(session) or 0 for session in work_sessions),
         },
-        "physiology": {
-            "daily_hr_sample_count": len(daily_hr_samples),
-            "min_hr": min(hr_values) if hr_values else None,
-            "max_hr": max(hr_values) if hr_values else None,
-            "avg_hr": (sum(hr_values) / len(hr_values)) if hr_values else None,
-        },
+        "physiology": build_physiology_summary(
+            daily_hr_samples,
+            bundle["sleep"]["all"],
+            sessions,
+            workouts,
+            bundle["metrics"]["apple"],
+        ),
         "stress": build_stress_summary(stress_samples),
     }

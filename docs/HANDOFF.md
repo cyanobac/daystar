@@ -110,8 +110,10 @@ pytest -m db                                      # DB tests (need daystar_test;
        `daystar_test` `sleeps` table was dropped so `db_ready` recreates it. To
        refresh real days, re-assemble + re-import (`--force`) — un-re-imported
        days have null motion/stages until then.
-     - **Physiology summary = day-level scalars, HR + HRV (merged timeseries
-       deferred). [still open]**
+     - **✅ Physiology summary = day-level scalars, HR + HRV (DONE).**
+       `summary.build_physiology_summary` (wired into `build_summary`) emits
+       `physiology.{hr,hrv}` + `hrv_sdnn_daily` (+ `daily_hr_sample_count`). The
+       merged "highest-resolution-wins" HR *timeseries* is still deferred.
        - `physiology.hr = {min, max, avg}`: `min`/`max` over the **union** of
          all HR observations (Apple background samples + sleep/session/workout
          arrays); `avg` from **Apple background daily samples only** (evenly
