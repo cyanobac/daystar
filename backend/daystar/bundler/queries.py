@@ -8,7 +8,7 @@ from datetime import date, datetime
 from typing import Any
 
 from daystar.assembler.common import normalize_timeseries_array
-from daystar.core.database import db_query
+from daystar.core.database import DbSession
 
 logger = logging.getLogger(__name__)
 
@@ -45,8 +45,10 @@ def _normalize_rows(
     return rows
 
 
-def fetch_sleeps_for_window(day_start: datetime, day_end: datetime) -> list[dict[str, Any]]:
-    rows = db_query(
+def fetch_sleeps_for_window(
+    session: DbSession, day_start: datetime, day_end: datetime
+) -> list[dict[str, Any]]:
+    rows = session.query(
         """
         SELECT
             day,
@@ -83,8 +85,10 @@ def fetch_sleeps_for_window(day_start: datetime, day_end: datetime) -> list[dict
     return _normalize_rows(rows, ("hr_array", "hrv_array", "motion_array", "hypnogram"))
 
 
-def fetch_sessions_for_window(day_start: datetime, day_end: datetime) -> list[dict[str, Any]]:
-    rows = db_query(
+def fetch_sessions_for_window(
+    session: DbSession, day_start: datetime, day_end: datetime
+) -> list[dict[str, Any]]:
+    rows = session.query(
         """
         SELECT
             day,
@@ -108,8 +112,10 @@ def fetch_sessions_for_window(day_start: datetime, day_end: datetime) -> list[di
     return _normalize_rows(rows, ("hr_array", "hrv_array", "motion_array"))
 
 
-def fetch_workouts_for_window(day_start: datetime, day_end: datetime) -> list[dict[str, Any]]:
-    rows = db_query(
+def fetch_workouts_for_window(
+    session: DbSession, day_start: datetime, day_end: datetime
+) -> list[dict[str, Any]]:
+    rows = session.query(
         """
         SELECT
             workout_id,
@@ -139,8 +145,10 @@ def fetch_workouts_for_window(day_start: datetime, day_end: datetime) -> list[di
     return _normalize_rows(rows, ("splits_array", "hr_array"))
 
 
-def fetch_food_events_for_window(day_start: datetime, day_end: datetime) -> list[dict[str, Any]]:
-    return db_query(
+def fetch_food_events_for_window(
+    session: DbSession, day_start: datetime, day_end: datetime
+) -> list[dict[str, Any]]:
+    return session.query(
         """
         SELECT
             m.id,
@@ -162,8 +170,10 @@ def fetch_food_events_for_window(day_start: datetime, day_end: datetime) -> list
     )
 
 
-def fetch_notes_for_window(day_start: datetime, day_end: datetime) -> list[dict[str, Any]]:
-    return db_query(
+def fetch_notes_for_window(
+    session: DbSession, day_start: datetime, day_end: datetime
+) -> list[dict[str, Any]]:
+    return session.query(
         """
         SELECT
             dn.id,
@@ -180,8 +190,10 @@ def fetch_notes_for_window(day_start: datetime, day_end: datetime) -> list[dict[
     )
 
 
-def fetch_work_sessions_for_window(day_start: datetime, day_end: datetime) -> list[dict[str, Any]]:
-    return db_query(
+def fetch_work_sessions_for_window(
+    session: DbSession, day_start: datetime, day_end: datetime
+) -> list[dict[str, Any]]:
+    return session.query(
         """
         SELECT
             ws.id,
@@ -201,20 +213,20 @@ def fetch_work_sessions_for_window(day_start: datetime, day_end: datetime) -> li
     )
 
 
-def fetch_oura_metrics_for_day(day: date) -> dict[str, Any] | None:
-    return db_query("SELECT * FROM oura_metrics WHERE day = ?", (day,), fetch="one")
+def fetch_oura_metrics_for_day(session: DbSession, day: date) -> dict[str, Any] | None:
+    return session.query("SELECT * FROM oura_metrics WHERE day = ?", (day,), fetch="one")
 
 
-def fetch_apple_metrics_for_day(day: date) -> dict[str, Any] | None:
-    return db_query("SELECT * FROM apple_metrics WHERE day = ?", (day,), fetch="one")
+def fetch_apple_metrics_for_day(session: DbSession, day: date) -> dict[str, Any] | None:
+    return session.query("SELECT * FROM apple_metrics WHERE day = ?", (day,), fetch="one")
 
 
-def fetch_derived_metrics_for_day(day: date) -> dict[str, Any] | None:
-    return db_query("SELECT * FROM derived_metrics WHERE day = ?", (day,), fetch="one")
+def fetch_derived_metrics_for_day(session: DbSession, day: date) -> dict[str, Any] | None:
+    return session.query("SELECT * FROM derived_metrics WHERE day = ?", (day,), fetch="one")
 
 
-def fetch_daily_hr_samples_for_day(day: date) -> list[dict[str, Any]]:
-    return db_query(
+def fetch_daily_hr_samples_for_day(session: DbSession, day: date) -> list[dict[str, Any]]:
+    return session.query(
         """
         SELECT day, sample_ts, bpm, source
         FROM daily_hr_samples
@@ -225,8 +237,8 @@ def fetch_daily_hr_samples_for_day(day: date) -> list[dict[str, Any]]:
     )
 
 
-def fetch_stress_samples_for_day(day: date) -> list[dict[str, Any]]:
-    return db_query(
+def fetch_stress_samples_for_day(session: DbSession, day: date) -> list[dict[str, Any]]:
+    return session.query(
         """
         SELECT day, sample_ts, zone, source
         FROM stress_samples

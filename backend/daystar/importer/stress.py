@@ -29,7 +29,7 @@ from datetime import datetime, timedelta
 
 from daystar.core.circadian import find_circadian_day
 from daystar.core.cli_helpers import parse_pipeline_flags, parse_zero_one_two_day_args
-from daystar.core.database import get_connection
+from daystar.core.database import transaction
 from daystar.core.logging_setup import configure_logging
 from daystar.core.paths import stresscharts_dir
 
@@ -84,7 +84,7 @@ def parse_stress_csv(path: str) -> list[dict]:
     return samples
 
 
-def upsert_stress_samples(cursor, samples, source: str = DEFAULT_SOURCE) -> int:
+def upsert_stress_samples(session, samples, source: str = DEFAULT_SOURCE) -> int:
     """Upsert bucketed stress samples, last-wins on the zone by ``sample_ts``.
 
     Additive across files: a circadian day assembled from two overlapping charts
@@ -94,7 +94,7 @@ def upsert_stress_samples(cursor, samples, source: str = DEFAULT_SOURCE) -> int:
     if not samples:
         return 0
 
-    cursor.executemany(
+    session.execute_many(
         """
         INSERT INTO stress_samples (day, sample_ts, zone, source)
         VALUES (?, ?, ?, ?)
@@ -140,9 +140,7 @@ def main():
 
     summary_rows = []
 
-    with get_connection() as conn:
-        cursor = conn.cursor()
-
+    with transaction() as session:
         day = start_day
         while day <= end_day:
             path = csv_path_for_day(day, base_dir)
@@ -164,8 +162,8 @@ def main():
                 )
                 continue
 
-            written = upsert_stress_samples(cursor, samples)
-            conn.commit()
+            written = upsert_stress_samples(session, samples)
+            session.commit()
             logger.info(
                 "imported %d stress samples from %s across days %s",
                 written,

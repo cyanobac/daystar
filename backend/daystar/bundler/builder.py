@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import logging
+from contextlib import nullcontext
 from datetime import date, datetime, time, timedelta
 
 from daystar.bundler import normalize, queries
 from daystar.bundler.summary import build_summary, classify_sleep_periods
 from daystar.bundler.types import Bundle
+from daystar.core.database import DbSession, transaction
 
 logger = logging.getLogger(__name__)
 
@@ -43,53 +45,65 @@ def _sources_present(
     }
 
 
-def build_bundle(day: date | datetime | str) -> Bundle:
-    """Build the canonical Phase 1 bundle for one circadian day."""
+def build_bundle(day: date | datetime | str, *, session: DbSession | None = None) -> Bundle:
+    """Build the canonical Phase 1 bundle for one circadian day.
+
+    All reads run on a single connection. By default ``build_bundle`` opens its
+    own short-lived session; an HTTP handler can instead pass its request-scoped
+    ``session`` so the whole build shares the request's connection.
+    """
     day_value = _normalize_day(day)
     day_start, day_end = _day_bounds(day_value)
 
     logger.debug("building bundle for %s (%s -> %s)", day_value, day_start, day_end)
 
-    sleeps = [
-        normalize.normalize_sleep(row)
-        for row in queries.fetch_sleeps_for_window(day_start, day_end)
-    ]
-    sessions = [
-        normalize.normalize_session(row)
-        for row in queries.fetch_sessions_for_window(day_start, day_end)
-    ]
-    workouts = [
-        normalize.normalize_workout(row)
-        for row in queries.fetch_workouts_for_window(day_start, day_end)
-    ]
-    food_events = [
-        normalize.normalize_food_event(row)
-        for row in queries.fetch_food_events_for_window(day_start, day_end)
-    ]
-    notes = [
-        normalize.normalize_note(row) for row in queries.fetch_notes_for_window(day_start, day_end)
-    ]
-    work_sessions = [
-        normalize.normalize_work_session(row)
-        for row in queries.fetch_work_sessions_for_window(day_start, day_end)
-    ]
+    # Use the injected session, or open one connection for the whole build.
+    with nullcontext(session) if session is not None else transaction() as s:
+        sleeps = [
+            normalize.normalize_sleep(row)
+            for row in queries.fetch_sleeps_for_window(s, day_start, day_end)
+        ]
+        sessions = [
+            normalize.normalize_session(row)
+            for row in queries.fetch_sessions_for_window(s, day_start, day_end)
+        ]
+        workouts = [
+            normalize.normalize_workout(row)
+            for row in queries.fetch_workouts_for_window(s, day_start, day_end)
+        ]
+        food_events = [
+            normalize.normalize_food_event(row)
+            for row in queries.fetch_food_events_for_window(s, day_start, day_end)
+        ]
+        notes = [
+            normalize.normalize_note(row)
+            for row in queries.fetch_notes_for_window(s, day_start, day_end)
+        ]
+        work_sessions = [
+            normalize.normalize_work_session(row)
+            for row in queries.fetch_work_sessions_for_window(s, day_start, day_end)
+        ]
+
+        oura_metrics = normalize.normalize_metrics_row(
+            queries.fetch_oura_metrics_for_day(s, day_value)
+        )
+        apple_metrics = normalize.normalize_metrics_row(
+            queries.fetch_apple_metrics_for_day(s, day_value)
+        )
+        derived_metrics = normalize.normalize_metrics_row(
+            queries.fetch_derived_metrics_for_day(s, day_value)
+        )
+        daily_hr_samples = [
+            normalize.normalize_daily_hr_sample(row)
+            for row in queries.fetch_daily_hr_samples_for_day(s, day_value)
+        ]
+        stress_samples = [
+            normalize.normalize_stress_sample(row)
+            for row in queries.fetch_stress_samples_for_day(s, day_value)
+        ]
 
     meals = [event for event in food_events if not _is_coffee_event(event)]
     coffee = [event for event in food_events if _is_coffee_event(event)]
-
-    oura_metrics = normalize.normalize_metrics_row(queries.fetch_oura_metrics_for_day(day_value))
-    apple_metrics = normalize.normalize_metrics_row(queries.fetch_apple_metrics_for_day(day_value))
-    derived_metrics = normalize.normalize_metrics_row(
-        queries.fetch_derived_metrics_for_day(day_value)
-    )
-    daily_hr_samples = [
-        normalize.normalize_daily_hr_sample(row)
-        for row in queries.fetch_daily_hr_samples_for_day(day_value)
-    ]
-    stress_samples = [
-        normalize.normalize_stress_sample(row)
-        for row in queries.fetch_stress_samples_for_day(day_value)
-    ]
 
     bundle: Bundle = {
         "bundle_version": "v1",

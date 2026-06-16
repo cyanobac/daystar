@@ -14,7 +14,7 @@ from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 
 from daystar.core.cli_helpers import parse_pipeline_flags, parse_zero_one_two_day_args
-from daystar.core.database import get_connection
+from daystar.core.database import transaction
 from daystar.core.logging_setup import configure_logging
 from daystar.core.paths import assemblies_dir
 
@@ -60,7 +60,9 @@ def run_importer(
     """Drive a per-source importer CLI.
 
     Each function in ``import_fns`` is called as
-    ``fn(cursor, day, payload, do_delete=...)`` for every assembled day file.
+    ``fn(session, day, payload, do_delete=...)`` for every assembled day file.
+    The whole run shares one pooled connection; each day is committed
+    independently (so a later day failing leaves earlier days durable).
     """
     if "--help" in argv or "-h" in argv:
         print(usage)
@@ -89,9 +91,7 @@ def run_importer(
     json_paths = _day_paths(start_day, end_day, base_dir)
     summary_rows = []
 
-    with get_connection() as conn:
-        cursor = conn.cursor()
-
+    with transaction() as session:
         for json_path in json_paths:
             if not os.path.exists(json_path):
                 logger.error("file not found: %s", json_path)
@@ -110,8 +110,10 @@ def run_importer(
                 continue
 
             for import_fn in import_fns:
-                import_fn(cursor, day, payload, do_delete=do_delete)
-            conn.commit()
+                import_fn(session, day, payload, do_delete=do_delete)
+            # Commit each day independently so a later failure leaves earlier
+            # days durable (matches the pre-pool behavior).
+            session.commit()
 
             logger.info("imported %s from %s", day, json_path)
 

@@ -36,8 +36,11 @@ directory. Run Oura daily (cheap API) and Apple every few days (manual export).
      `normalize_timeseries_array`, `normalize_daily_hr_block`, `serialize_for_json`).
 
 2. **Importer** (`daystar/importer/`) — reads a source's assembled JSON files and
-   upserts into MariaDB. `runner.py` loops over a date range; each source's entry
-   point supplies its per-table importers:
+   upserts into MariaDB. `runner.py` opens one pooled `transaction()` for the run
+   and loops over a date range, committing **per circadian day**; each per-table
+   import function takes `(session, day, payload, do_delete=...)` and writes via
+   the `DbSession` (`execute`/`execute_many`). Each source's entry point supplies
+   its per-table importers:
    - `oura.py` → `import_sleeps`, `import_sessions`, `import_oura_metrics`.
    - `apple.py` → `import_workouts`, `import_apple_metrics` (+ `daily_hr_samples`).
    - `--force` deletes existing rows before re-inserting.
@@ -66,9 +69,21 @@ All current CLIs share the same flag shape (`core/cli_helpers.py:parse_pipeline_
 PATH, and the bundler uses `OUTDIR` instead of a source path). With no dates they
 default to today; one date means a single day; `END` is inclusive.
 
-`daystar/core/` holds shared infrastructure: `database.py` (MariaDB connection +
-`db_query`/`db_insert`/`db_execute` helpers), `circadian.py`, `cli_helpers.py`,
-`paths.py` (`assemblies_dir`, `bundles_dir`, `stresscharts_dir`), and `logging_setup.py`.
+`daystar/core/` holds shared infrastructure: `database.py` (a **pooled,
+session-scoped** MariaDB layer — see `docs/db-layer.md`), `circadian.py`,
+`cli_helpers.py`, `paths.py` (`assemblies_dir`, `bundles_dir`, `stresscharts_dir`),
+and `logging_setup.py`.
+
+`database.py` exposes: a **lazily built** `mariadb.ConnectionPool`;
+`get_connection()` (borrow a pooled connection, rolled back + returned to the
+pool on exit); `DbSession` (a unit of work over one connection —
+`query`/`execute`/`execute_many`); `transaction()` (a `DbSession` that commits on
+clean exit, rolls back on error); `get_db()` (a generator yielding a `DbSession`,
+the FastAPI `Depends` injection seam); and back-compat `db_query`/`db_execute`/
+`db_execute_many`/`db_insert` helpers (each its own short transaction). The
+bundler builds a day on one connection (`build_bundle(day, *, session=None)`
+opens its own or uses an injected one); query functions take the session as their
+first argument.
 
 ## The circadian day (central design concept)
 
@@ -145,7 +160,15 @@ unit job and a DB job with a MariaDB service.
   `sys.path` hacks or bare `from core...` imports.
 - **Secrets** live in `.env` (loaded once by `daystar/config.py` via `settings`).
   Required keys: `MARIADB_*`, `MARIADB_PORT`, `OURA_TOKEN`, `LOCAL_TZ`, `DEBUG`.
-  Copy `.env.example` to start. The DB listens on **3307** on the host.
+  Optional: `MARIADB_POOL_SIZE` (connection pool size, default 5). Copy
+  `.env.example` to start. The DB listens on **3307** on the host.
+- **DB access is pooled + session-scoped** (`core/database.py`, see
+  `docs/db-layer.md`): a lazily built connection pool, a `DbSession` unit of work,
+  `transaction()` (commit/rollback), and `get_db()` (the FastAPI injection seam).
+  Use `127.0.0.1` (never `localhost` → unix socket). The connector's
+  `pool_reset_connection` is **off** (it corrupts pending transactions in 1.1.14);
+  `get_connection()` rolls back on return instead. The pool must never be built at
+  import time — the offline unit suite depends on it.
 - **Schema is the source of truth, not migrated**: `database/schema.sql` holds the
   full schema with idempotent statements (`CREATE TABLE IF NOT EXISTS`, and
   transitional `DROP TABLE IF EXISTS`). Apply changes by editing this file and

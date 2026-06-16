@@ -54,12 +54,16 @@ proper DB lifecycle) rather than inventing new data shapes.
 
 1. **App skeleton.** A FastAPI app, likely under `daystar/api/` in the same
    package (reuse `config`, `core`, `bundler`). Console entry + `uvicorn` dev
-   command. A `GET /health` (DB ping) to start.
-2. **DB lifecycle refactor.** Replace the connection-per-query in
-   `core/database.py` with a **pooled / request-scoped** connection and a real
-   **injection seam** (FastAPI dependency) — today the only test seam is env vars.
-   The bundle builder is the first consumer that benefits; keep the CLI path
-   working. This is the one genuine piece of infrastructure work in Phase 8.
+   command. A `GET /health` (DB ping) to start. Endpoints inject the DB via
+   `Depends(get_db)` (already built — see `core/database.py:get_db`).
+2. **DB lifecycle refactor.** ✅ **Done** (see `docs/db-layer.md` and
+   `docs/plans/db_refactor/DB_REFACTOR_PLAN.md`). `core/database.py` is now a
+   lazily-built connection **pool** with a `DbSession` unit of work,
+   `transaction()` (commit/rollback), and a `get_db()` generator that is the
+   ready-made FastAPI `Depends` injection seam. The bundler builds a day on one
+   connection (`build_bundle(day, *, session=None)`); importers run through a
+   `DbSession` with batched inserts and per-day commits. CLI paths unchanged; the
+   golden bundle is byte-identical.
 3. **Pydantic contract.** Model the bundle (and sub-objects) as Pydantic schemas
    mirroring `docs/bundle-contract.md`. This gives request/response validation and
    an **OpenAPI schema the frontend can codegen TS types from** — turning the
@@ -83,9 +87,9 @@ proper DB lifecycle) rather than inventing new data shapes.
 - **Payload granularity.** Is the full bundle (with full HR/stage series) fine to
   ship per request, or do we want the series behind a separate endpoint to keep
   the day view light? (Ties into the frontend's per-event-on-demand idea.)
-- **Pooling approach.** Which pooling story for MariaDB (a pool in the connector
-  vs. a small custom pool) and how request-scoping interacts with the CLI's
-  context-manager usage.
+- ~~**Pooling approach.**~~ Resolved: built-in `mariadb.ConnectionPool` (lazy),
+  `DbSession`/`transaction()` for request-scoping, `get_db()` as the seam. See
+  `docs/db-layer.md`.
 - **Auth / CORS.** Single-user personal app — likely no auth (or a simple token)
   and permissive CORS for the local Vite dev server. Confirm the intended deploy
   surface (localhost-only vs. exposed).
@@ -118,5 +122,7 @@ stress lane. Day navigation off `GET /days`.
   denormalized `day DATE`.
 - The bundle is the contract: keep it semantic/timestamp-based; regenerate the
   golden (`DAYSTAR_REGEN_GOLDEN=1`) on intentional shape changes and review the diff.
-- `core/database.py` is connection-per-query today — the Phase 8 DB refactor is the
-  intended place to fix that (with a DI seam), not a band-aid elsewhere.
+- `core/database.py` is pooled + session-scoped (see `docs/db-layer.md`). Reads
+  take a `DbSession` first arg; writes go through `session.execute`/`execute_many`.
+  Don't reintroduce connection-per-query. The pool is **lazy** — never build it at
+  import time (the offline unit suite asserts this).

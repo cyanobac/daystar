@@ -71,3 +71,15 @@ def db_conn(_db_ready):
 @pytest.fixture
 def db_cursor(db_conn):
     return db_conn.cursor()
+
+
+@pytest.fixture
+def db_session(db_conn):
+    """A DbSession over the rolled-back ``db_conn`` connection.
+
+    Writes through this session are visible to ``db_cursor`` reads within the
+    same test (same underlying connection) and roll back together at teardown.
+    """
+    from daystar.core.database import DbSession
+
+    return DbSession(db_conn)

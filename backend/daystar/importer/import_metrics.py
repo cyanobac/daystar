@@ -26,7 +26,7 @@ def _has_values(row):
     return any(v is not None for k, v in row.items() if k != "day")
 
 
-def _upsert_row(cursor, table, row):
+def _upsert_row(session, table, row):
     """Upsert a {column: value} row into ``table``, keyed by its day PK."""
     cols = ", ".join(row.keys())
     placeholders = ", ".join(["?"] * len(row))
@@ -37,39 +37,39 @@ def _upsert_row(cursor, table, row):
         VALUES ({placeholders})
         ON DUPLICATE KEY UPDATE {updates}
     """
-    cursor.execute(sql, tuple(row.values()))
+    session.execute(sql, tuple(row.values()))
 
 
-def import_oura_metrics(cursor, day, payload, do_delete=False):
+def import_oura_metrics(session, day, payload, do_delete=False):
     """Upsert the oura_metrics row (stress, readiness, nightly sleep aggregates)."""
     row = build_oura_metrics_row(day, payload)
 
     if do_delete:
         logger.debug("deleting existing oura_metrics row for %s", day)
-        cursor.execute("DELETE FROM oura_metrics WHERE day = ?", (day,))
+        session.execute("DELETE FROM oura_metrics WHERE day = ?", (day,))
 
     if not _has_values(row):
         logger.debug("no oura metrics for %s, skipping", day)
         return 0
 
-    _upsert_row(cursor, "oura_metrics", row)
+    _upsert_row(session, "oura_metrics", row)
     logger.debug("upserted oura_metrics row for %s", day)
     return 1
 
 
-def import_apple_metrics(cursor, day, payload, do_delete=False):
+def import_apple_metrics(session, day, payload, do_delete=False):
     """Upsert the apple_metrics row plus raw Apple HR samples."""
     row = build_apple_metrics_row(day, payload)
     samples = extract_daily_hr_samples(payload, day)
 
     if do_delete:
         logger.debug("deleting existing apple_metrics + daily_hr rows for %s", day)
-        cursor.execute("DELETE FROM apple_metrics WHERE day = ?", (day,))
-        cursor.execute("DELETE FROM daily_hr_samples WHERE day = ?", (day,))
+        session.execute("DELETE FROM apple_metrics WHERE day = ?", (day,))
+        session.execute("DELETE FROM daily_hr_samples WHERE day = ?", (day,))
 
     wrote = 0
     if _has_values(row):
-        _upsert_row(cursor, "apple_metrics", row)
+        _upsert_row(session, "apple_metrics", row)
         logger.debug("upserted apple_metrics row for %s", day)
         wrote += 1
     else:
@@ -77,7 +77,7 @@ def import_apple_metrics(cursor, day, payload, do_delete=False):
 
     if samples:
         logger.debug("inserting %d daily HR samples for %s", len(samples), day)
-        cursor.executemany(
+        session.execute_many(
             """
             INSERT INTO daily_hr_samples (day, sample_ts, bpm, source)
             VALUES (?, ?, ?, ?)
