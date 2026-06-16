@@ -1,55 +1,282 @@
 # Daystar
 
-Daystar is a health and fitness data aggregator and visualization tool. 
-It fetches sleep, session (meditation), and daily metrics from Oura. 
-And fetches workouts (walks and runs), heartrate data, and metrics from Apple.
+Daystar is a personal **health & fitness data aggregator**. It pulls sleep,
+meditation sessions, and daily metrics from the **Oura** cloud API; workouts and
+heart-rate data from **Apple Health** (exported as JSON); and 15-minute **stress
+zones** OCR'd from Oura app screenshots — then normalizes everything into a
+MariaDB database keyed by a custom **circadian day** and serves it as a semantic
+per-day JSON "bundle" over an HTTP API.
 
+- **Three decoupled sources** — Oura (cloud), Apple Health (file export), Stress (CSV).
+- **Three-stage pipeline** per source — *assemble* → *import* → *bundle*.
+- **FastAPI service** that builds and serves per-day bundles on demand.
+- **MariaDB** storage; the per-circadian-day JSON bundle is the stable contract
+  meant to feed a future React/Vite frontend.
 
-## Initial Setup
+There is no frontend yet. All code lives in the **`daystar` package** under
+`backend/` (Python 3.12).
 
-1. **Clone repo**: `git clone git@github.com:cyanobac/daystar.git`
-2. **System packages**: `sudo apt install python3-dev libmariadb-dev gcc`
-3. **Set envs**: Copy `.env.example` to `.env` and fill in values
-4. **Install the package** (editable, from `backend/`):
-   ```bash
-   cd backend
-   python -m venv .venv && source .venv/bin/activate
-   pip install -e ".[dev]"
-   ```
+## Contents
 
+- [How it works](#how-it-works)
+- [Project layout](#project-layout)
+- [Prerequisites](#prerequisites)
+- [Setup](#setup)
+- [The data pipeline](#the-data-pipeline)
+- [Running the API](#running-the-api)
+- [Testing](#testing)
+- [Lint & format](#lint--format)
+- [Database & schema](#database--schema)
+- [Configuration](#configuration)
+- [Key concepts & further docs](#key-concepts--further-docs)
 
-## Develop Locally - Native
+## How it works
 
-The Python code is the `daystar` package under `backend/`. Run all commands from
-`backend/` with the venv active.
+Data flows through three pipeline stages, then is served by an API layer. Oura
+and Apple are fully decoupled — each source has its own assemble and import entry
+point and its own `backend/assemblies/<source>/` directory. Run Oura daily (cheap
+API) and Apple every few days (manual export).
 
-**Start Database**
+```
+  Oura API ─┐
+            ├─▶ assemble ─▶ backend/assemblies/<source>/day_YYYY-MM-DD.json
+ Apple JSON ┘                       │
+                                    ▼
+ Stress CSV ───────────────▶  import  ─▶  MariaDB  ─▶  bundle  ─▶  FastAPI
+ (no assemble step)                                  (per circadian day)   /days
+                                                                           /days/{date}/bundle
+```
+
+1. **Assemble** (`daystar/assembler/`) — fetch from a source and write one
+   normalized JSON file per day.
+2. **Import** (`daystar/importer/`) — read assembled JSON and upsert into MariaDB.
+   *Stress* is the exception: its OCR'd CSV **is** the assembled artifact, so it
+   imports directly (no assemble step).
+3. **Bundle** (`daystar/bundler/`) — read the DB and build one semantic JSON
+   bundle per circadian day. This is the v1 contract (see
+   [`docs/bundle-contract.md`](docs/bundle-contract.md)).
+4. **API** (`daystar/api/`) — a FastAPI app that builds bundles **on demand** and
+   serves them over HTTP.
+
+The **circadian day** is a 04:00→04:00 window rather than a calendar day — the
+central design concept. See [ADR-0001](docs/adr/0001-circadian-day.md).
+
+## Project layout
+
+```
+daystar/
+├── backend/                 # the daystar Python package + tests
+│   ├── daystar/
+│   │   ├── assembler/        # stage 1: fetch + normalize -> JSON
+│   │   ├── importer/         # stage 2: JSON -> MariaDB
+│   │   ├── bundler/          # stage 3: MariaDB -> per-day bundle JSON
+│   │   ├── api/              # FastAPI app (factory, routers, schemas)
+│   │   ├── core/             # database pool, circadian, cli, paths, logging
+│   │   ├── tools/            # apply_schema and other one-off utilities
+│   │   └── config.py         # settings loaded from .env
+│   ├── tests/                # pytest suite, mirrors the package layout
+│   └── pyproject.toml        # deps, console scripts, ruff + pytest config
+├── database/schema.sql       # the single source of truth for the DB schema
+├── docs/                     # ADRs, API notes, the bundle contract, handoff
+├── docker-compose.yml        # MariaDB dev database
+├── CLAUDE.md                 # authoritative architecture reference
+└── README.md
+```
+
+`from_nightstar/` holds reference material from the predecessor project; it is not
+part of the package.
+
+## Prerequisites
+
+- **Python 3.12**
+- **Docker** (for the MariaDB dev database) — or your own MariaDB 12.x
+- **Build tooling** for the `mariadb` connector:
+  ```bash
+  sudo apt install python3-dev libmariadb-dev gcc
+  ```
+- An **Oura personal access token** (for fetching Oura data)
+
+## Setup
+
 ```bash
+# 1. Clone
+git clone git@github.com:cyanobac/daystar.git
+cd daystar
+
+# 2. Configure: copy the template and fill in values (lives at the repo root)
+cp .env.example .env
+$EDITOR .env
+
+# 3. Start MariaDB (host port 3307 -> container 3306)
 docker compose up -d
-```
-**Fetch & assemble data from Oura**
-```bash
+
+# 4. Create the Python env and install the package (editable, with dev extras)
 cd backend
-source .venv/bin/activate
-python -m daystar.assembler.main
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+
+# 5. Apply the schema to the dev database
+python -m daystar.tools.apply_schema
 ```
-**Import assembled data into the database**
+
+> **Note:** `.env` lives at the **repo root** (both `docker compose` and
+> `daystar.config` read it). Run `docker compose` from the repo root and all
+> `python -m daystar.*` / `pytest` commands from `backend/` with the venv active.
+
+Optionally, provision the separate test database used by the DB integration tests
+(see [Testing](#testing)).
+
+## The data pipeline
+
+Run everything from `backend/` with the venv active. Every CLI shares the same
+flags: `[--force] [--summary] [--dry-run] [--verbose] [START [END [PATH]]]`. With
+no dates they default to **today**; one date is a single day; `END` is inclusive.
+`--force` deletes existing rows for the day before re-inserting.
+
 ```bash
-python -m daystar.importer.main
+# Stage 1 — fetch + assemble JSON
+python -m daystar.assembler.oura                      # Oura, today
+python -m daystar.assembler.oura --summary 2026-02-01 2026-02-28
+python -m daystar.assembler.apple 2026-02-14          # Apple, single day
+
+# Stage 2 — import assembled JSON into the DB (per source)
+python -m daystar.importer.oura  --force 2026-02-14
+python -m daystar.importer.apple --force 2026-02-14
+
+# Stage 2 (stress) — import OCR'd stress CSVs (ad-hoc; idempotent upsert)
+#   reads backend/stresscharts/stress_zones_YYYY-MM-DD.csv
+python -m daystar.importer.stress 2026-02-19
+python -m daystar.importer.stress --summary 2026-02-07 2026-02-28
+
+# Stage 3 — build semantic per-day bundles from the DB
+python -m daystar.bundler.build --summary 2026-02-27
+python -m daystar.bundler.build --force 2026-02-26 2026-02-28
 ```
 
+Each stage also has a console-script equivalent installed by `pip install -e`:
+`daystar-assemble-oura`, `daystar-assemble-apple`, `daystar-import-oura`,
+`daystar-import-apple`, `daystar-import-stress`, `daystar-build-bundle`,
+`daystar-apply-schema`.
 
-## Architecture Decisions
+Data/artifact directories (`backend/{assemblies,bundles,workouts,stresscharts}/`)
+are gitignored.
 
-Why the codebase is structured this way.
+## Running the API
 
-* **Daystar Uses a Circadian Day**: [ADR-0001](docs/adr/0001-circadian-day.md).
+```bash
+python -m daystar.api      # FastAPI dev server (uvicorn)
+# or
+daystar-api                # identical console-script entry point
+```
 
+Reload is enabled when `DEBUG=true`. The server listens on `API_HOST:API_PORT`
+(defaults `127.0.0.1:8000`).
 
-## API Gotchas & Quirks
+| Endpoint | Description |
+|----------|-------------|
+| `GET /health` | Liveness + DB readiness (200 when reachable, 503 when not). |
+| `GET /days` | Index of circadian days that have data, with per-source flags. |
+| `GET /days/{date}/bundle` | The full per-day bundle, built on demand from the DB. |
+| `GET /days/{date}/summary` | Just the `summary` block (cheap overview payload). |
+| `GET /docs` · `GET /openapi.json` | Swagger UI and the OpenAPI schema. |
 
-Critical integration behavior notes that dictate code logic.
+The bundle shape is an **enforced** contract (`daystar/api/schemas.py:BundleResponse`),
+so the OpenAPI document is suitable for frontend type generation. See
+[`docs/api.md`](docs/api.md) and [`docs/bundle-contract.md`](docs/bundle-contract.md).
 
-* **Oura Cloud**: Oura has some ideosynchrocies with it's API. See [Oura API Notes](docs/api-notes/oura.md).
+```bash
+curl -s localhost:8000/health
+curl -s localhost:8000/days
+curl -s localhost:8000/days/2026-02-27/bundle
+```
 
-* **Apple HealthKit**: Placeholder. See [Apple Health Notes](docs/api-notes/apple-health.md).
+## Testing
+
+Tests live in `backend/tests/` (pytest). From `backend/` with the venv active:
+
+```bash
+pytest            # fast, offline unit tests (default; DB tests deselected)
+pytest -m db      # DB integration tests (auto-skip if daystar_test is absent)
+```
+
+Unit tests never touch a database. DB tests are marked `@pytest.mark.db` and run
+against a **separate `daystar_test` database** so they can never touch dev data
+(`tests/conftest.py` forces `MARIADB_DATABASE=daystar_test`). Provision it once:
+
+```sql
+-- connect as root, e.g.:
+--   docker exec -it mariadb_daystar mariadb -uroot -p
+CREATE DATABASE daystar_test;
+GRANT ALL PRIVILEGES ON daystar_test.* TO '<MARIADB_USER>'@'%';
+FLUSH PRIVILEGES;
+```
+
+The DB fixtures apply `database/schema.sql` and roll back after each test. CI
+(`.github/workflows/ci.yml`) runs lint, the unit job, and a DB job with a MariaDB
+service.
+
+## Lint & format
+
+[`ruff`](https://docs.astral.sh/ruff/) is configured in `backend/pyproject.toml`.
+From `backend/`:
+
+```bash
+ruff check .          # lint
+ruff format .         # format
+ruff format --check . # verify formatting (what CI gates on)
+```
+
+The formatter owns line width; `E501` is disabled in lint.
+
+## Database & schema
+
+The schema is the **source of truth, and is not migrated**. `database/schema.sql`
+holds the full schema with idempotent statements (`CREATE TABLE IF NOT EXISTS`,
+transitional `DROP TABLE IF EXISTS`). To change it, edit the file and re-apply:
+
+```bash
+python -m daystar.tools.apply_schema   # reports created/dropped tables
+```
+
+There is no versioned migration tool. `CREATE TABLE IF NOT EXISTS` won't alter
+existing columns — type changes need a manual `ALTER` on existing databases.
+
+DB access is **pooled and session-scoped** (`daystar/core/database.py`): a lazily
+built connection pool, a `DbSession` unit of work, `transaction()`
+(commit/rollback), and `get_db()` (the FastAPI dependency seam). See
+[`docs/db-layer.md`](docs/db-layer.md). The connection uses `127.0.0.1` (never
+`localhost`, which the MariaDB connector treats as a unix socket and ignores the
+port).
+
+## Configuration
+
+All settings come from `.env` at the repo root (loaded once by
+`daystar/config.py`). Copy [`.env.example`](.env.example) to start.
+
+| Variable | Required | Default | Purpose |
+|----------|:--------:|---------|---------|
+| `MARIADB_ROOT_PASSWORD` | ✓ | — | MariaDB root password (docker compose). |
+| `MARIADB_USER` / `MARIADB_PASSWORD` | ✓ | — | Application DB credentials. |
+| `MARIADB_DATABASE` | ✓ | — | Dev database name (e.g. `daystar_dev`). |
+| `MARIADB_PORT` | ✓ | `3307` | Host port for MariaDB. |
+| `MARIADB_POOL_SIZE` | | `5` | Connection pool size. |
+| `OURA_TOKEN` | ✓ | — | Oura personal access token. |
+| `LOCAL_TZ` | ✓ | — | IANA timezone (e.g. `America/Phoenix`); timestamps are stored as naive local. |
+| `DEBUG` | | `false` | DEBUG logging + uvicorn reload when `true`. |
+| `API_HOST` | | `127.0.0.1` | API bind host. |
+| `API_PORT` | | `8000` | API bind port. |
+| `API_CORS_ORIGINS` | | `http://localhost:5173` | Comma-separated allowed CORS origins. |
+
+## Key concepts & further docs
+
+- **[`CLAUDE.md`](CLAUDE.md)** — authoritative architecture reference (pipeline
+  internals, conventions, gotchas).
+- **[ADR-0001: the circadian day](docs/adr/0001-circadian-day.md)** — why events
+  bucket into a 04:00→04:00 day.
+- **[`docs/bundle-contract.md`](docs/bundle-contract.md)** — the v1 per-day bundle
+  shape and conventions (the API/frontend contract).
+- **[`docs/db-layer.md`](docs/db-layer.md)** — the pooled, session-scoped DB layer.
+- **[`docs/api.md`](docs/api.md)** — API structure, endpoints, and conventions.
+- **API notes** — [Oura](docs/api-notes/oura.md) (sleep-day rule, naps, exclusive
+  `end_date`) and [Apple Health](docs/api-notes/apple-health.md).
+- **[`docs/HANDOFF.md`](docs/HANDOFF.md)** — current status and what's next.
