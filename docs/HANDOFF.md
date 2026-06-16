@@ -112,8 +112,19 @@ pytest -m db                                      # DB tests (need daystar_test;
        days have null motion/stages until then.
      - **✅ Physiology summary = day-level scalars, HR + HRV (DONE).**
        `summary.build_physiology_summary` (wired into `build_summary`) emits
-       `physiology.{hr,hrv}` + `hrv_sdnn_daily` (+ `daily_hr_sample_count`). The
-       merged "highest-resolution-wins" HR *timeseries* is still deferred.
+       `physiology.{hr,hrv}` + `hrv_sdnn_daily` (+ `daily_hr_sample_count`).
+     - **✅ HR for the frontend — Option C, merge in the renderer (DONE/locked).**
+       The bundle ships per-event `series.hr`/`hrv` + the `apple_daily` background
+       (`timeseries.daily_hr_samples`) and the renderer composes the full-day HR
+       panel (background base + event overlays, precedence
+       `oura_session > apple_workout > oura_sleep > apple_daily`); the per-event
+       view renders an event's series directly; y-axis from
+       `summary.physiology.{hr,hrv}.min/max`. No pre-merged lane (would be
+       redundant HR; can't replace per-event series since HRV is per-event only).
+       Each `series` now carries a `source` label + `interval_seconds` for
+       precedence. Full contract written up in **`docs/bundle-contract.md`**. A
+       backend-side merged `timeseries.hr` stays deferred unless a 2nd client
+       needs the identical merged series.
        - `physiology.hr = {min, max, avg}`: `min`/`max` over the **union** of
          all HR observations (Apple background samples + sleep/session/workout
          arrays); `avg` from **Apple background daily samples only** (evenly

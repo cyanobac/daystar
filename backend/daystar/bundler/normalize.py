@@ -5,7 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 
-def normalize_series(series: Any) -> Any:
+def normalize_series(series: Any, source: str | None = None) -> Any:
+    """Shape a raw {interval, items, timestamp} series into the bundle DTO.
+
+    ``source`` tags the series' provenance/resolution tier so a renderer can
+    merge HR across sources by precedence (see docs/bundle-contract.md). Point
+    ``i`` is at ``start + i * interval_seconds``; ``items`` may contain nulls
+    (gaps).
+    """
     if not isinstance(series, dict):
         return series
 
@@ -13,6 +20,7 @@ def normalize_series(series: Any) -> Any:
         "start": series.get("timestamp"),
         "interval_seconds": series.get("interval"),
         "items": series.get("items") or [],
+        "source": source,
     }
 
 
@@ -40,10 +48,10 @@ def normalize_sleep(row: dict[str, Any]) -> dict[str, Any]:
             "restless_periods": row.get("restless_periods"),
         },
         "series": {
-            "hr": normalize_series(row.get("hr_array")),
-            "hrv": normalize_series(row.get("hrv_array")),
-            "motion": normalize_series(row.get("motion_array")),
-            "stages": normalize_series(row.get("hypnogram")),
+            "hr": normalize_series(row.get("hr_array"), "oura_sleep"),
+            "hrv": normalize_series(row.get("hrv_array"), "oura_sleep"),
+            "motion": normalize_series(row.get("motion_array"), "oura_sleep"),
+            "stages": normalize_series(row.get("hypnogram"), "oura_sleep"),
         },
     }
 
@@ -62,9 +70,9 @@ def normalize_session(row: dict[str, Any]) -> dict[str, Any]:
             "avg_hrv": row.get("avg_hrv"),
         },
         "series": {
-            "hr": normalize_series(row.get("hr_array")),
-            "hrv": normalize_series(row.get("hrv_array")),
-            "motion": normalize_series(row.get("motion_array")),
+            "hr": normalize_series(row.get("hr_array"), "oura_session"),
+            "hrv": normalize_series(row.get("hrv_array"), "oura_session"),
+            "motion": normalize_series(row.get("motion_array"), "oura_session"),
         },
     }
 
@@ -91,7 +99,7 @@ def normalize_workout(row: dict[str, Any]) -> dict[str, Any]:
         },
         "series": {
             "splits": row.get("splits_array"),
-            "hr": normalize_series(row.get("hr_array")),
+            "hr": normalize_series(row.get("hr_array"), "apple_workout"),
         },
     }
 

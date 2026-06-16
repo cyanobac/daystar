@@ -56,7 +56,10 @@ directory. Run Oura daily (cheap API) and Apple every few days (manual export).
      and summary metadata (incl. a derived `summary.stress` zone rollup).
    - `runner.py` → CLI scaffolding mirroring the assembler/importer flags.
    - This is the contract layer meant to feed the future API/frontend; it should
-     stay timestamp-based and avoid old TUI bin/renderer assumptions.
+     stay timestamp-based and avoid old TUI bin/renderer assumptions. The bundle
+     shape + conventions (series `{start, interval_seconds, items, source}`, the
+     HR/HRV "merge in the renderer" contract, sleep classification, summary) are
+     documented in **`docs/bundle-contract.md`**.
 
 All current CLIs share the same flag shape (`core/cli_helpers.py:parse_pipeline_flags`):
 `[--force] [--summary] [--dry-run] [--verbose] [START [END [PATH]]]` (Oura takes no

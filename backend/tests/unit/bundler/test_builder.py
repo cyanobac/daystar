@@ -100,6 +100,7 @@ def test_build_bundle_classifies_sleep_and_summarizes(monkeypatch):
     assert "hypnogram" not in bundle["sleep"]["all"][0]
     assert bundle["sleep"]["all"][0]["series"]["stages"]["items"] == [4, 2, 2]
     assert bundle["sleep"]["all"][0]["series"]["stages"]["interval_seconds"] == 30.0
+    assert bundle["sleep"]["all"][0]["series"]["stages"]["source"] == "oura_sleep"
     assert bundle["sessions"][0]["id"] == "s1"
     assert bundle["sessions"][0]["type"] == "meditation"
     assert bundle["workouts"][0]["type"] == "walking"
