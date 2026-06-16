@@ -1,0 +1,441 @@
+{
+  "bundle_version": "v1",
+  "coffee": [
+    {
+      "details": null,
+      "end": null,
+      "food": {
+        "id": 1,
+        "name": "Coffee",
+        "qualifiers": null,
+        "score": null,
+        "type": "drink"
+      },
+      "id": 1,
+      "qty": 1,
+      "start": "2026-02-27T08:00:00"
+    }
+  ],
+  "day": "2026-02-27",
+  "day_end": "2026-02-28T04:00:00",
+  "day_start": "2026-02-27T04:00:00",
+  "meals": [
+    {
+      "details": "scrambled",
+      "end": null,
+      "food": {
+        "id": 2,
+        "name": "Eggs",
+        "qualifiers": null,
+        "score": 3,
+        "type": "breakfast"
+      },
+      "id": 2,
+      "qty": 2,
+      "start": "2026-02-27T08:30:00"
+    }
+  ],
+  "metrics": {
+    "apple": {
+      "apple_cardio_recovery": 22.0,
+      "apple_hrv_sdnn": 45.0,
+      "apple_resting_hr": 54.0,
+      "apple_vo2max": 41.0,
+      "apple_walking_hr": 98.0,
+      "daily_avg_hr": 68.0,
+      "daily_hr_sample_count": 4,
+      "daily_max_hr": 128,
+      "daily_min_hr": 50
+    },
+    "derived": null,
+    "oura": {
+      "hrv_balance": 80,
+      "nightly_avg_hr": 56,
+      "nightly_avg_hrv": 42,
+      "nightly_efficiency": 88,
+      "nightly_respiratory_rate": 14.5,
+      "nightly_sleep_duration": 26000,
+      "readiness_score": 82,
+      "recovery_high": 3600,
+      "sr_summary": "balanced",
+      "stress_high": 1800
+    }
+  },
+  "notes": [
+    {
+      "id": 1,
+      "note_id": 7,
+      "note_type": "journal",
+      "text": "felt good",
+      "timestamp": "2026-02-27T11:00:00"
+    }
+  ],
+  "sessions": [
+    {
+      "end": "2026-02-27T09:20:00",
+      "id": "med1",
+      "metrics": {
+        "avg_hr": 61,
+        "avg_hrv": 48,
+        "lowest_hr": 58
+      },
+      "mood": "good",
+      "series": {
+        "hr": {
+          "interval_seconds": 5.0,
+          "items": [
+            62,
+            61,
+            60
+          ],
+          "source": "oura_session",
+          "start": "2026-02-27T09:00:00"
+        },
+        "hrv": {
+          "interval_seconds": 5.0,
+          "items": [
+            46,
+            48,
+            50
+          ],
+          "source": "oura_session",
+          "start": "2026-02-27T09:00:00"
+        },
+        "motion": {
+          "interval_seconds": 5.0,
+          "items": [
+            0,
+            10,
+            5
+          ],
+          "source": "oura_session",
+          "start": "2026-02-27T09:00:00"
+        }
+      },
+      "source_day": "2026-02-27",
+      "start": "2026-02-27T09:00:00",
+      "type": "meditation"
+    }
+  ],
+  "sleep": {
+    "all": [
+      {
+        "durations": {
+          "awake_seconds": 1200,
+          "deep_seconds": 3600,
+          "in_bed_seconds": 28800,
+          "light_seconds": 15000,
+          "rem_seconds": 6000,
+          "sleep_seconds": 26000
+        },
+        "end": "2026-02-27T07:30:00",
+        "id": "primary",
+        "metrics": {
+          "avg_hr": 56,
+          "avg_hrv": 42,
+          "efficiency": 88,
+          "lowest_hr": 50,
+          "restless_periods": 3
+        },
+        "series": {
+          "hr": {
+            "interval_seconds": 300.0,
+            "items": [
+              55,
+              54,
+              null,
+              57
+            ],
+            "source": "oura_sleep",
+            "start": "2026-02-26T23:50:00"
+          },
+          "hrv": {
+            "interval_seconds": 300.0,
+            "items": [
+              40,
+              45,
+              42,
+              null
+            ],
+            "source": "oura_sleep",
+            "start": "2026-02-26T23:50:00"
+          },
+          "motion": {
+            "interval_seconds": 30.0,
+            "items": [
+              1,
+              2,
+              1,
+              1
+            ],
+            "source": "oura_sleep",
+            "start": "2026-02-26T23:50:00"
+          },
+          "stages": {
+            "interval_seconds": 30.0,
+            "items": [
+              4,
+              2,
+              1,
+              2
+            ],
+            "source": "oura_sleep",
+            "start": "2026-02-26T23:50:00"
+          }
+        },
+        "session_type": "long_sleep",
+        "source": "oura",
+        "source_day": "2026-02-27",
+        "start": "2026-02-26T23:50:00"
+      },
+      {
+        "durations": {
+          "awake_seconds": 300,
+          "deep_seconds": 120,
+          "in_bed_seconds": 1800,
+          "light_seconds": 1200,
+          "rem_seconds": 180,
+          "sleep_seconds": 1500
+        },
+        "end": "2026-02-27T14:30:00",
+        "id": "nap",
+        "metrics": {
+          "avg_hr": 62,
+          "avg_hrv": 30,
+          "efficiency": 70,
+          "lowest_hr": 58,
+          "restless_periods": null
+        },
+        "series": {
+          "hr": null,
+          "hrv": null,
+          "motion": null,
+          "stages": null
+        },
+        "session_type": "late_nap",
+        "source": "oura",
+        "source_day": "2026-02-27",
+        "start": "2026-02-27T14:00:00"
+      },
+      {
+        "durations": {
+          "awake_seconds": 2000,
+          "deep_seconds": 3000,
+          "in_bed_seconds": 26000,
+          "light_seconds": 14000,
+          "rem_seconds": 5000,
+          "sleep_seconds": 24000
+        },
+        "end": "2026-02-28T06:45:00",
+        "id": "carryover",
+        "metrics": {
+          "avg_hr": 55,
+          "avg_hrv": 44,
+          "efficiency": 84,
+          "lowest_hr": 49,
+          "restless_periods": 2
+        },
+        "series": {
+          "hr": null,
+          "hrv": null,
+          "motion": null,
+          "stages": null
+        },
+        "session_type": "long_sleep",
+        "source": "oura",
+        "source_day": "2026-02-28",
+        "start": "2026-02-27T23:30:00"
+      }
+    ],
+    "carryover_ids": [
+      "carryover"
+    ],
+    "nap_ids": [
+      "nap"
+    ],
+    "primary_id": "primary"
+  },
+  "sources": {
+    "apple": true,
+    "oura": true,
+    "stress": true
+  },
+  "summary": {
+    "coffee": {
+      "count": 1
+    },
+    "meals": {
+      "count": 1
+    },
+    "notes": {
+      "count": 1
+    },
+    "physiology": {
+      "daily_hr_sample_count": 4,
+      "hr": {
+        "avg": 76.0,
+        "max": 128,
+        "min": 54,
+        "observation_count": 13,
+        "sources": [
+          "apple_daily",
+          "sleep",
+          "session",
+          "workout"
+        ]
+      },
+      "hrv": {
+        "avg": 45.166666666666664,
+        "max": 50,
+        "min": 40,
+        "observation_count": 6,
+        "sources": [
+          "sleep",
+          "session"
+        ]
+      },
+      "hrv_sdnn_daily": 45.0
+    },
+    "sessions": {
+      "count": 1,
+      "total_minutes": 20
+    },
+    "sleep": {
+      "carryover_count": 1,
+      "has_primary": true,
+      "nap_count": 1,
+      "nap_minutes": 25,
+      "primary_avg_hr": 56,
+      "primary_avg_hrv": 42,
+      "primary_efficiency": 88,
+      "primary_lowest_hr": 50,
+      "primary_minutes": 433,
+      "primary_stage_minutes": {
+        "awake": 20,
+        "deep": 60,
+        "light": 250,
+        "rem": 100
+      },
+      "primary_window": {
+        "end": "2026-02-27T07:30:00",
+        "start": "2026-02-26T23:50:00"
+      }
+    },
+    "sources": {
+      "apple": true,
+      "oura": true,
+      "stress": true
+    },
+    "stress": {
+      "coverage_minutes": 45,
+      "dominant_zone": "stressed",
+      "sample_count": 3,
+      "transition_count": 2,
+      "zone_minutes": {
+        "engaged": 15,
+        "relaxed": 15,
+        "restored": 0,
+        "stressed": 15
+      }
+    },
+    "work": {
+      "count": 1,
+      "total_minutes": 240
+    },
+    "workouts": {
+      "count": 1,
+      "total_distance_mi": 2.5,
+      "total_minutes": 45
+    }
+  },
+  "timeseries": {
+    "daily_hr_samples": [
+      {
+        "bpm": 58,
+        "source": "apple_daily",
+        "timestamp": "2026-02-27T04:05:00"
+      },
+      {
+        "bpm": 66,
+        "source": "apple_daily",
+        "timestamp": "2026-02-27T10:00:00"
+      },
+      {
+        "bpm": 120,
+        "source": "apple_daily",
+        "timestamp": "2026-02-27T16:30:00"
+      },
+      {
+        "bpm": 60,
+        "source": "apple_daily",
+        "timestamp": "2026-02-27T22:00:00"
+      }
+    ],
+    "stress_samples": [
+      {
+        "source": "oura_screenshot",
+        "timestamp": "2026-02-27T08:00:00",
+        "zone": "engaged"
+      },
+      {
+        "source": "oura_screenshot",
+        "timestamp": "2026-02-27T08:15:00",
+        "zone": "stressed"
+      },
+      {
+        "source": "oura_screenshot",
+        "timestamp": "2026-02-27T20:00:00",
+        "zone": "relaxed"
+      }
+    ]
+  },
+  "work": [
+    {
+      "context": "deep",
+      "details": "daystar",
+      "end": "2026-02-27T17:00:00",
+      "id": 1,
+      "start": "2026-02-27T13:00:00",
+      "work_type": {
+        "description": "programming",
+        "id": 4,
+        "name": "code"
+      }
+    }
+  ],
+  "workouts": [
+    {
+      "distance_mi": 2.5,
+      "end": "2026-02-27T16:45:00",
+      "id": "walk1",
+      "metrics": {
+        "avg_cadence": 112,
+        "avg_hr": 105,
+        "avg_power": null,
+        "cal_per_mile": 72.0,
+        "cal_per_min": 4.0,
+        "calories": 180.0,
+        "elevation_gain": 110.0,
+        "hr_drift": 0.04,
+        "max_hr": 128
+      },
+      "pace_min_per_mile": 18.0,
+      "series": {
+        "hr": {
+          "interval_seconds": 150.0,
+          "items": [
+            98,
+            110,
+            128
+          ],
+          "source": "apple_workout",
+          "start": "2026-02-27T16:00:00"
+        },
+        "splits": null
+      },
+      "source_day": "2026-02-27",
+      "start": "2026-02-27T16:00:00",
+      "type": "walking"
+    }
+  ]
+}

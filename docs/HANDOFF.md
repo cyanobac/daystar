@@ -82,7 +82,7 @@ pytest -m db                                      # DB tests (need daystar_test;
    - Note: `parse_any_timestamp`'s manual Z-stripping / strptime fallbacks are dead
      code on Python 3.12 (`datetime.fromisoformat` handles `Z` + offsets + fractional
      seconds natively, returning *aware* datetimes); the tests characterize this.
-2. **Phase 7 — bundle contract hardening**: refine which event/series fields belong in the canonical day bundle, decide whether to expose merged HR/HRV traces in addition to source-native arrays, and add a golden bundle fixture for `2026-02-27` once the shape settles.
+2. **Phase 7 — bundle contract hardening**: ✅ largely done — event/series fields settled, HR/HRV merge decided (Option C), and a **golden bundle snapshot** now pins the full v1 shape (`tests/unit/bundler/test_golden_bundle.py` + `tests/fixtures/bundle/golden_bundle_2026-02-27.json`; regenerate with `DAYSTAR_REGEN_GOLDEN=1`). The contract is written up in `docs/bundle-contract.md`. Remaining optional: the deferred backend-side merged `timeseries.hr` lane (only if a 2nd client needs it).
    - **Bundler review (done):** most of Pass B was already implemented — DTO
      normalization (`normalize.py`), primary/nap/carryover classification by id,
      source flags, and `hr`/`hrv` series wrapping. The committed-looking
