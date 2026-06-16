@@ -2,7 +2,6 @@ import mariadb
 import pytest
 from fastapi.testclient import TestClient
 
-from daystar.api.main import create_app
 from daystar.api.version import app_version
 from daystar.core.database import get_db
 
@@ -14,19 +13,6 @@ class StubDbSession:
     def query(self, sql, *, fetch="all", dictionary=True):
         self.calls.append((sql, fetch))
         return {"ok": 1}
-
-
-@pytest.fixture
-def app():
-    app = create_app()
-    yield app
-    app.dependency_overrides.clear()
-
-
-@pytest.fixture
-def client(app):
-    with TestClient(app) as test_client:
-        yield test_client
 
 
 def test_health_returns_ok_with_overridden_db(client, app):
@@ -46,7 +32,7 @@ def test_health_returns_ok_with_overridden_db(client, app):
 
 def test_health_returns_503_when_dependency_raises(client, app):
     def broken_get_db():
-        raise mariadb.Error("database unavailable")
+        raise mariadb.OperationalError("database unavailable")
 
     app.dependency_overrides[get_db] = broken_get_db
 
@@ -71,6 +57,8 @@ def test_openapi_exposes_health_route(client):
 
 @pytest.mark.db
 def test_health_with_real_database(_db_ready):
+    from daystar.api.main import create_app
+
     app = create_app()
     with TestClient(app) as client:
         response = client.get("/health")

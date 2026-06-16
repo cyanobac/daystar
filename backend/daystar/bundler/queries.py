@@ -247,3 +247,32 @@ def fetch_stress_samples_for_day(session: DbSession, day: date) -> list[dict[str
         """,
         (day,),
     )
+
+
+def fetch_days_with_data(session: DbSession) -> list[dict[str, Any]]:
+    """Return per-day source-presence rows for every circadian day with data."""
+    rows = session.query(
+        """
+        SELECT
+            day,
+            MAX(CASE WHEN src = 'oura' THEN 1 ELSE 0 END) AS oura,
+            MAX(CASE WHEN src = 'apple' THEN 1 ELSE 0 END) AS apple,
+            MAX(CASE WHEN src = 'stress' THEN 1 ELSE 0 END) AS stress
+        FROM (
+            SELECT day, 'oura' AS src FROM sleeps
+            UNION ALL SELECT day, 'oura' FROM sessions
+            UNION ALL SELECT day, 'oura' FROM oura_metrics
+            UNION ALL SELECT day, 'apple' FROM workouts
+            UNION ALL SELECT day, 'apple' FROM apple_metrics
+            UNION ALL SELECT day, 'apple' FROM daily_hr_samples
+            UNION ALL SELECT day, 'stress' FROM stress_samples
+        ) AS source_days
+        GROUP BY day
+        ORDER BY day
+        """
+    )
+    for row in rows:
+        row["oura"] = bool(row["oura"])
+        row["apple"] = bool(row["apple"])
+        row["stress"] = bool(row["stress"])
+    return rows

@@ -6,8 +6,8 @@ import mariadb
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from daystar.api.errors import mariadb_error_handler
-from daystar.api.routers import health
+from daystar.api.errors import mariadb_connection_error_handler
+from daystar.api.routers import days, health
 from daystar.api.version import app_version
 from daystar.config import settings
 from daystar.core.logging_setup import configure_logging
@@ -35,9 +35,11 @@ def create_app() -> FastAPI:
         version=app_version(),
         summary="Per-circadian-day health/fitness bundles.",
     )
-    app.add_exception_handler(mariadb.Error, mariadb_error_handler)
+    app.add_exception_handler(mariadb.InterfaceError, mariadb_connection_error_handler)
+    app.add_exception_handler(mariadb.OperationalError, mariadb_connection_error_handler)
     _configure_cors(app)
     app.include_router(health.router)
+    app.include_router(days.router)
     return app
 
 

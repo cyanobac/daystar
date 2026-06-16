@@ -44,7 +44,7 @@ pytest -m db                                      # DB tests (need daystar_test;
 ruff check . && ruff format --check .             # lint + format (CI gates on these)
 ```
 
-## Phase 8 status — API skeleton landed, data endpoints next
+## Phase 8 status — API contract and first data endpoints landed
 
 **Goal:** expose the bundle contract over HTTP so a later React/Vite sprint has a
 typed, stable API to build against. The bundler already produces the exact payload
@@ -56,7 +56,7 @@ proper DB lifecycle) rather than inventing new data shapes.
 1. **App skeleton.** ✅ `daystar/api/` now contains a FastAPI app factory
    (`create_app()`), module-level `app`, a `daystar-api` / `python -m daystar.api`
    dev entry point, CORS wiring from `API_CORS_ORIGINS`, and a shared
-   `mariadb.Error -> 503` exception handler.
+   DB-connection `503` exception handler.
 2. **`GET /health`.** ✅ Implemented as a readiness endpoint. It injects the real
    `get_db` seam via `Depends(get_db)`, runs `SELECT 1`, returns 200 when the DB
    is reachable, and returns a clean 503 JSON body when it is not.
@@ -73,20 +73,35 @@ proper DB lifecycle) rather than inventing new data shapes.
    `DbSession` with batched inserts and per-day commits. CLI paths unchanged; the
    golden bundle is byte-identical.
 
-### Next up
+### Completed now
 
-1. **Bundle schemas.** Model the bundle payload and sub-objects as Pydantic
-   schemas mirroring `docs/bundle-contract.md`, so the markdown contract becomes
-   an enforced OpenAPI contract the frontend can codegen from.
-2. **Data routers.** Add `GET /days`, `GET /days/{date}/bundle`, and optionally
-   `GET /days/{date}/summary`. The new `daystar/api/routers/` package is the
-   extension point; future endpoints should land as new router modules there.
-3. **Serving strategy.** Decide build-on-demand vs. serving prebuilt
-   `backend/bundles/*.json` vs. build+cache. The bundler is cheap, so on-demand
-   still looks like the likely default.
-4. **Payload granularity.** Decide whether full-day HR/stage series ride with the
-   main bundle or move behind more targeted endpoints if the day view needs a
-   lighter initial payload.
+1. **Pydantic contract.** ✅ `daystar.api.schemas.BundleResponse` now mirrors the
+   v1 bundle contract closely enough for OpenAPI/TS codegen while leaving
+   per-event payloads permissive (`extra="allow"`) so API validation never drops
+   bundle fields.
+2. **Data routers.** ✅ `daystar/api/routers/days.py` now exposes:
+   - `GET /days`
+   - `GET /days/{day}/bundle`
+   - `GET /days/{day}/summary`
+3. **Serving strategy.** ✅ Bundles are served **on demand** from the DB via
+   `build_bundle(day, session=db)`. No prebuilt-file or cache layer yet.
+4. **Payload granularity.** ✅ The API currently ships the **full bundle in one
+   response**, including full HR/stage series, matching the bundle contract.
+5. **Error handling.** ✅ API DB handling is now narrowed: connection outages map
+   to 503, while query/constraint bugs are allowed to surface as 500s.
+6. **OpenAPI contract.** ✅ `/openapi.json` now exposes the bundle/day/summary
+   schemas, so the future frontend can codegen TS types from a real machine
+   contract instead of only the markdown docs.
+
+### Remaining questions / later work
+
+1. **Auth / CORS hardening.** Still localhost-first and permissive for local dev.
+2. **Payload granularity revisited.** If the day view proves heavy, split summary
+   or series into narrower endpoints later.
+3. **Build+cache / prebuilt serving.** Only revisit if on-demand bundle builds
+   ever become noticeably slow at personal scale.
+4. **Frontend sprint.** React/Vite app consuming `/days`, `/days/{day}/bundle`,
+   and `/days/{day}/summary`, with TS types codegen'd from OpenAPI.
 
 ## Later sprint — React/Vite frontend
 
@@ -102,6 +117,9 @@ stress lane. Day navigation off `GET /days`.
 - DB connects over TCP to **`127.0.0.1:3307`** (host `localhost` would use a unix socket — don't change it back).
 - `daystar_dev` is the dev DB; **`daystar_test`** is the test DB on the same docker MariaDB. `conftest.py` forces `MARIADB_DATABASE=daystar_test` so tests can't touch dev data.
 - API defaults: `API_HOST=127.0.0.1`, `API_PORT=8000`, `API_CORS_ORIGINS=http://localhost:5173`.
+- Data endpoints are total over valid dates: `GET /days/{day}/bundle` returns 200
+  for any valid day, including empty days (all `sources` false); `/days` is the
+  navigation source of truth for which days actually have data.
 - Commit attribution is disabled (`includeCoAuthoredBy: false`) — no Co-Authored-By / "Generated with" trailers.
 - Gitignored data/artifact dirs: `backend/{assemblies,bundles,workouts,stresscharts}/`.
 - Canonical days: `2026-02-27` (golden bundle fixture); `2026-02-26` carries the new sleep-series format in the dev DB.
@@ -123,5 +141,9 @@ stress lane. Day navigation off `GET /days`.
   import time (the offline unit suite asserts this).
 - API endpoints should inject the DB with `Depends(get_db)` so request handling
   exercises the same pooled `DbSession` path as the rest of the app. Shared
-  `mariadb.Error` handling lives in `daystar/api/errors.py`; future routers
+  DB-connection error handling lives in `daystar/api/errors.py`; future routers
   should reuse that convention rather than inventing per-endpoint DB fallbacks.
+- The bundle golden fixture intentionally omits `generated_at` because it is
+  wall-clock. API contract tests should add a fixed value before validating
+  through `BundleResponse`, rather than weakening the schema or changing the
+  golden snapshot.

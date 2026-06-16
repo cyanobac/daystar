@@ -1,3 +1,3 @@
 """API router package."""
 
-__all__ = ["health"]
+__all__ = ["days", "health"]

@@ -11,8 +11,10 @@ from fastapi.responses import JSONResponse
 logger = logging.getLogger(__name__)
 
 
-async def mariadb_error_handler(request: Request, exc: mariadb.Error) -> JSONResponse:
-    """Convert MariaDB connector errors into a readiness-style 503 response."""
+async def mariadb_connection_error_handler(
+    request: Request, exc: mariadb.OperationalError | mariadb.InterfaceError
+) -> JSONResponse:
+    """Convert MariaDB connection errors into a readiness-style 503 response."""
     logger.error("database error on %s: %s", request.url.path, exc)
     return JSONResponse(
         status_code=503,

@@ -69,7 +69,11 @@ directory. Run Oura daily (cheap API) and Apple every few days (manual export).
      CORS, and router registration.
    - `routers/health.py` → `GET /health`, using `Depends(get_db)` to exercise the
      pooled DB seam and report readiness (200 when the DB is reachable, 503 when
-     it is not).
+     a DB connection cannot be established).
+   - `routers/days.py` → `GET /days`, `GET /days/{day}/bundle`, and
+     `GET /days/{day}/summary`. Data endpoints build bundles **on demand** via
+     `build_bundle(day, session=db)` and expose the enforced
+     `api/schemas.py:BundleResponse` contract in OpenAPI.
    - `__main__.py` → dev server entry point (`python -m daystar.api` /
      `daystar-api`) running uvicorn with reload driven by `DEBUG`.
 
@@ -164,7 +168,9 @@ marked `@pytest.mark.db` and run against a separate **`daystar_test`** database
 `db_cursor` fixture applies `schema.sql` and rolls back each test, and skips if
 the DB is unreachable). `tests/conftest.py` forces `MARIADB_DATABASE=daystar_test`
 so tests can never touch the dev DB. CI (`.github/workflows/ci.yml`) runs the
-unit job and a DB job with a MariaDB service.
+unit job and a DB job with a MariaDB service. API schema drift is pinned by the
+FastAPI tests plus the bundle golden fixture, which now acts as the contract
+oracle for `BundleResponse`.
 
 ## Conventions & gotchas
 

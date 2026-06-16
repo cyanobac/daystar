@@ -7,6 +7,11 @@ the future API / React frontend. Keep it **semantic and timestamp-based** — no
 pre-rendered chart/bin shapes. The builder (`builder.py:build_bundle`) is the
 source of truth; this document describes the conventions a consumer relies on.
 
+This contract is now also enforced in code by `daystar.api.schemas.BundleResponse`
+and exposed through FastAPI's OpenAPI document. Treat this markdown as the
+human-readable contract reference and the Pydantic model as the machine-checked
+one.
+
 Timestamps are **naive local** ISO-8601 strings (no offset); see
 `docs/adr/0001-circadian-day.md` and `LOCAL_TZ`.
 
