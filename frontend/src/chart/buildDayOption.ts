@@ -7,7 +7,9 @@ import type {
 import type { BundleResponse } from '../api/client'
 import { buildMergedHr, buildMergedHrv, type LineData } from '../viewmodel/series'
 import { buildTimelineEvents } from '../viewmodel/events'
+import { buildStressIntervals } from '../viewmodel/stress'
 import { CIRCADIAN_MINUTES, formatCircadianLabel } from '../viewmodel/circadian'
+import { titleCase } from '../viewmodel/format'
 
 const HR_COLOR = '#c0392b'
 const HRV_COLOR = '#2980b9'
@@ -61,6 +63,7 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
   const hrData = buildMergedHr(bundle)
   const hrvData = buildMergedHrv(bundle)
   const events = buildTimelineEvents(bundle)
+  const stress = buildStressIntervals(bundle)
   const phys = bundle.summary.physiology
   const [hrMin, hrMax] = axisRange(phys.hr.min, phys.hr.max, [40, 120])
   const [hrvMin, hrvMax] = axisRange(phys.hrv.min, phys.hrv.max, [0, 100])
@@ -131,6 +134,36 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
     return { type: 'group', children } as unknown as CustomSeriesRenderItemReturn
   }
 
+  // Stress bands: full-height pastel rects behind a lane, one per grid.
+  const stressData = stress.map((s) => ({
+    value: [s.start, s.end],
+    itemStyle: { color: s.color },
+  }))
+  const renderStressBand = (
+    params: CustomSeriesRenderItemParams,
+    api: CustomSeriesRenderItemAPI,
+  ): CustomSeriesRenderItemReturn => {
+    const x0 = api.coord([api.value(0) as number, 0])[0]
+    const x1 = api.coord([api.value(1) as number, 0])[0]
+    const cs = params.coordSys as unknown as { y: number; height: number }
+    return {
+      type: 'rect',
+      shape: { x: x0, y: cs.y, width: Math.max(0.5, x1 - x0), height: cs.height },
+      style: api.style(),
+    } as unknown as CustomSeriesRenderItemReturn
+  }
+  const stressSeries = (xAxisIndex: number, yAxisIndex: number) =>
+    ({
+      type: 'custom' as const,
+      name: 'Stress',
+      xAxisIndex,
+      yAxisIndex,
+      data: stressData,
+      renderItem: renderStressBand,
+      silent: true,
+      z: 0, // behind the line series
+    }) as const
+
   return {
     animation: false,
     grid: [
@@ -166,6 +199,8 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
         const hrv = nearestValue(hrvData, x)
         const fmt = (v: number | null, unit: string) => (v == null ? '—' : `${Math.round(v)} ${unit}`)
         const lines = [formatCircadianLabel(x), `HR: ${fmt(hr, 'bpm')}`, `HRV: ${fmt(hrv, 'ms')}`]
+        const zone = stress.find((s) => x >= s.start && x <= s.end)?.zone
+        if (zone) lines.push(`Stress: ${titleCase(zone)}`)
         for (const e of events) {
           if (x >= e.start && x <= e.end) lines.push(`${e.label}: ${e.startClock}–${e.endClock}`)
         }
@@ -173,6 +208,9 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
       },
     },
     series: [
+      // Background stress shading behind the HR and HRV lanes (drawn first).
+      stressSeries(0, 0),
+      stressSeries(1, 1),
       {
         type: 'line',
         name: 'HR',
