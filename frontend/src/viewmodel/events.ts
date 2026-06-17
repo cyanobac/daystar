@@ -1,4 +1,5 @@
 import type { BundleResponse } from '../api/client'
+import { EVENT_COLORS } from '../theme/colors'
 import { CIRCADIAN_MINUTES, toCircadianMinutes } from './circadian'
 
 // Phase 1 event kinds. Precedence (z, higher draws on top) follows the spec:
@@ -28,10 +29,10 @@ interface KindStyle {
 
 // Color-first; glyphs only where color alone is ambiguous (run vs walk).
 const KIND_STYLE: Record<EventKind, KindStyle> = {
-  sleep: { label: 'Sleep', color: '#4a69bd', z: 1 },
-  meditation: { label: 'Meditation', color: '#27ae60', z: 2 },
-  run: { label: 'Run', color: '#e67e22', glyph: 'R', z: 3 },
-  walk: { label: 'Walk', color: '#16a085', glyph: 'W', z: 4 },
+  sleep: { label: 'Sleep', color: EVENT_COLORS.sleep, z: 1 },
+  meditation: { label: 'Meditation', color: EVENT_COLORS.meditation, z: 2 },
+  run: { label: 'Run', color: EVENT_COLORS.run, glyph: 'R', z: 3 },
+  walk: { label: 'Walk', color: EVENT_COLORS.walk, glyph: 'W', z: 4 },
 }
 
 /** "2026-02-26T23:10:00" -> "23:10" (timestamps are naive local). */

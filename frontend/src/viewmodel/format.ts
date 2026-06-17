@@ -20,6 +20,14 @@ export function formatMinutes(min: number | null | undefined): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`
 }
 
+/** Minutes -> zero-padded "HH:MM" (e.g. 475 -> "07:55"). "—" for null. */
+export function formatHoursMinutes(min: number | null | undefined): string {
+  if (min == null) return '—'
+  const h = Math.floor(min / 60)
+  const m = Math.round(min % 60)
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
 /** "restored" -> "Restored". Returns "—" for null/undefined. */
 export function titleCase(s: string | null | undefined): string {
   if (!s) return '—'

@@ -14,6 +14,7 @@ import { titleCase } from '../viewmodel/format'
 const HR_COLOR = '#c0392b'
 const HRV_COLOR = '#2980b9'
 const RULER_COLOR = '#eee'
+const PANEL_BORDER_COLOR = '#ddd'
 const EVENT_BAR_HEIGHT = 16
 
 // Vertical layout (pixels). Lanes share the circadian X-axis; only the bottom
@@ -21,9 +22,9 @@ const EVENT_BAR_HEIGHT = 16
 const LAYOUT = {
   left: 56,
   right: 24,
-  hr: { top: 28, height: 130 },
-  hrv: { top: 184, height: 110 },
-  events: { top: 316, height: 38 },
+  hr: { top: 28, height: 130 }, // ends 158
+  hrv: { top: 200, height: 110 }, // 42px gap above; ends 310
+  events: { top: 350, height: 38 }, // 40px gap above
 }
 /** Total chart height the grids need, incl. bottom label gutter. */
 export const CHART_HEIGHT = LAYOUT.events.top + LAYOUT.events.height + 38
@@ -166,11 +167,15 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
 
   return {
     animation: false,
-    grid: [
-      { left: LAYOUT.left, right: LAYOUT.right, top: LAYOUT.hr.top, height: LAYOUT.hr.height },
-      { left: LAYOUT.left, right: LAYOUT.right, top: LAYOUT.hrv.top, height: LAYOUT.hrv.height },
-      { left: LAYOUT.left, right: LAYOUT.right, top: LAYOUT.events.top, height: LAYOUT.events.height },
-    ],
+    grid: [LAYOUT.hr, LAYOUT.hrv, LAYOUT.events].map((g) => ({
+      left: LAYOUT.left,
+      right: LAYOUT.right,
+      top: g.top,
+      height: g.height,
+      show: true, // thin border around each panel
+      borderColor: PANEL_BORDER_COLOR,
+      borderWidth: 1,
+    })),
     xAxis: [
       { ...sharedXAxis, gridIndex: 0, axisLabel: { show: false } },
       { ...sharedXAxis, gridIndex: 1, axisLabel: { show: false } },

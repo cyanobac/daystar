@@ -45,28 +45,28 @@
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
   margin-top: 16px;
 }
 
 .chip {
   display: flex;
   flex-direction: column;
-  min-width: 96px;
-  padding: 8px 14px;
+  min-width: 76px;
+  padding: 6px 11px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 7px;
   background: #fafafa;
 }
 
 .chip-label {
-  font-size: 12px;
+  font-size: 10px;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .chip-value {
-  font-size: 20px;
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
 }

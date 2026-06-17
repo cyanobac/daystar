@@ -3,6 +3,7 @@ import { useDays, useBundle, usePrefetchBundles } from './api/queries'
 import { useDayNavigation } from './hooks/useDayNavigation'
 import { useKeyboardNav } from './hooks/useKeyboardNav'
 import { DayHeader } from './components/DayHeader'
+import { SummaryChips } from './components/SummaryChips'
 import { DayTimeline } from './chart/DayTimeline'
 import './App.css'
 
@@ -31,13 +32,12 @@ export default function App() {
     <main className="app">
       <DayHeader
         day={nav.day}
-        summary={bundle?.summary}
-        isLoading={bundleLoading}
         hasPrev={nav.prevDay != null}
         hasNext={nav.nextDay != null}
         onPrev={nav.goPrev}
         onNext={nav.goNext}
       />
+      <SummaryChips summary={bundle?.summary} isLoading={bundleLoading} />
       {bundle ? (
         <DayTimeline bundle={bundle} />
       ) : (

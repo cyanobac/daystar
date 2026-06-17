@@ -9,11 +9,11 @@ export interface StressInterval {
 }
 
 // Light-mode pastels (from report_2026-02-22.html). Unknown zones get no band.
-const STRESS_COLORS: Record<string, string> = {
-  restored: '#e8f5e8', // green
-  relaxed: '#e8e8ff', // lavender
-  engaged: '#fff8dc', // cornsilk
-  stressed: '#f0e8ff', // purple
+export const STRESS_COLORS: Record<string, string> = {
+  restored: '#cdcde7', // blue
+  relaxed: '#f0e8ff', // purple
+  engaged: '#e8f5e8', // green
+  stressed: '#fff8dc', // cornsilk
 }
 
 const DEFAULT_SPAN_MIN = 15
