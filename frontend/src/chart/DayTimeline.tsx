@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import ReactECharts from 'echarts-for-react'
 import type { BundleResponse } from '../api/client'
-import { buildDayOption } from './buildDayOption'
+import { buildDayOption, CHART_HEIGHT } from './buildDayOption'
 
 /** The day timeline chart. All complexity lives in buildDayOption + viewmodel. */
 export function DayTimeline({ bundle }: { bundle: BundleResponse }) {
@@ -10,7 +10,7 @@ export function DayTimeline({ bundle }: { bundle: BundleResponse }) {
     <ReactECharts
       option={option}
       notMerge
-      style={{ height: 360, width: '100%', marginTop: 20 }}
+      style={{ height: CHART_HEIGHT, width: '100%', marginTop: 20 }}
     />
   )
 }

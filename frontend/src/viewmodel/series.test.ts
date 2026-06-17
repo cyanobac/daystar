@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BundleResponse } from '../api/client'
 import type { components } from '../api/types.gen'
-import { buildMergedHr, expandSeries } from './series'
+import { buildMergedHr, buildMergedHrv, expandSeries } from './series'
 
 type Series = components['schemas']['Series']
 
@@ -70,6 +70,19 @@ describe('buildMergedHr precedence', () => {
     const data = buildMergedHr(b)
     const atT65 = data.filter(([t, v]) => t === 65 && v != null).map(([, v]) => v)
     expect(atT65).toEqual([70]) // session value, not the sleep's 61
+  })
+
+  it('lets a session override a sleep on the HRV lane too', () => {
+    const b = {
+      day_start: DAY_START,
+      sleep: { all: [{ series: { hrv: series('2026-02-26T05:00:00', 300, [40, 41, 42], 'oura_sleep') } }] },
+      sessions: [{ series: { hrv: series('2026-02-26T05:05:00', 60, [55], 'oura_session') } }], // t=65
+      workouts: [],
+      timeseries: { daily_hr_samples: [] },
+    } as unknown as BundleResponse
+    const data = buildMergedHrv(b)
+    const atT65 = data.filter(([t, v]) => t === 65 && v != null).map(([, v]) => v)
+    expect(atT65).toEqual([55]) // session HRV won over the sleep's 41
   })
 
   it('inserts a gap break between far-apart points', () => {

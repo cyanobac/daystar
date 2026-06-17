@@ -13,10 +13,11 @@ export interface HrPoint {
 /** A line-series data array: [t, value] points with [t, null] gap breaks. */
 export type LineData = [number, number | null][]
 
-// Resolution precedence for the full-day HR merge (higher wins on overlap),
-// per docs/bundle-contract.md: oura_session > apple_workout > oura_sleep >
-// apple_daily. Equivalent to "smaller interval_seconds wins".
-const HR_PRIORITY: Record<string, number> = {
+// Resolution precedence for the full-day merge (higher wins on overlap), per
+// docs/bundle-contract.md: oura_session > apple_workout > oura_sleep >
+// apple_daily. Equivalent to "smaller interval_seconds wins". Shared by the HR
+// and HRV lanes (HRV only ever sees the oura_* sources).
+const SOURCE_PRIORITY: Record<string, number> = {
   oura_session: 3,
   apple_workout: 2,
   oura_sleep: 1,
@@ -55,11 +56,29 @@ function seriesToTrack(series: Series | null, dayStart: Date): SourceTrack | nul
   const points = expandSeries(series, dayStart)
   if (points.length === 0 || !series) return null
   return {
-    priority: HR_PRIORITY[series.source ?? ''] ?? 0,
+    priority: SOURCE_PRIORITY[series.source ?? ''] ?? 0,
     start: points[0].t,
     end: points[points.length - 1].t,
     points,
   }
+}
+
+/**
+ * Merge a set of source tracks into one line, keeping each track's points unless
+ * a higher-priority track's window covers them. Returns a sorted line-series
+ * data array with gap breaks.
+ */
+function mergeTracks(tracks: SourceTrack[]): LineData {
+  const merged: HrPoint[] = []
+  for (const track of tracks) {
+    const higher = tracks.filter((o) => o.priority > track.priority)
+    for (const p of track.points) {
+      if (higher.some((h) => p.t >= h.start && p.t <= h.end)) continue
+      merged.push(p)
+    }
+  }
+  merged.sort((a, b) => a.t - b.t)
+  return withGapBreaks(merged)
 }
 
 /** Insert [t, null] breaks between points separated by more than the gap limit. */
@@ -100,23 +119,30 @@ export function buildMergedHr(bundle: BundleResponse): LineData {
     .map((p) => ({ t: toCircadianMinutes(p.timestamp!, dayStart), value: p.bpm as number }))
   if (bgPoints.length > 0) {
     tracks.push({
-      priority: HR_PRIORITY.apple_daily,
+      priority: SOURCE_PRIORITY.apple_daily,
       start: bgPoints[0].t,
       end: bgPoints[bgPoints.length - 1].t,
       points: bgPoints,
     })
   }
 
-  // Keep each track's points unless a higher-priority track's window covers them.
-  const merged: HrPoint[] = []
-  for (const track of tracks) {
-    const higher = tracks.filter((o) => o.priority > track.priority)
-    for (const p of track.points) {
-      if (higher.some((h) => p.t >= h.start && p.t <= h.end)) continue
-      merged.push(p)
-    }
-  }
-  merged.sort((a, b) => a.t - b.t)
+  return mergeTracks(tracks)
+}
 
-  return withGapBreaks(merged)
+/**
+ * Compose the full-day HRV lane. HRV exists only on Oura sleeps/sessions (no
+ * Apple background), merged with the same precedence as HR.
+ */
+export function buildMergedHrv(bundle: BundleResponse): LineData {
+  const dayStart = new Date(bundle.day_start)
+  const tracks: SourceTrack[] = []
+  const hrvSeries: (Series | null)[] = [
+    ...bundle.sleep.all.map((s) => s.series.hrv),
+    ...bundle.sessions.map((s) => s.series.hrv),
+  ]
+  for (const s of hrvSeries) {
+    const track = seriesToTrack(s, dayStart)
+    if (track) tracks.push(track)
+  }
+  return mergeTracks(tracks)
 }
