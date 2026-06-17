@@ -11,10 +11,13 @@ per-day JSON "bundle" over an HTTP API.
 - **Three-stage pipeline** per source — *assemble* → *import* → *bundle*.
 - **FastAPI service** that builds and serves per-day bundles on demand.
 - **MariaDB** storage; the per-circadian-day JSON bundle is the stable contract
-  meant to feed a future React/Vite frontend.
+  that feeds the frontend.
+- **React/Vite/TypeScript + ECharts day view** (`frontend/`) — the "Phase 1 UI":
+  navigate days and see HR, HRV, an events lane, and stress shading on a shared
+  circadian timeline.
 
-There is no frontend yet. All code lives in the **`daystar` package** under
-`backend/` (Python 3.12).
+Backend code lives in the **`daystar` package** under `backend/` (Python 3.12);
+the web UI lives in `frontend/`.
 
 ## Contents
 
@@ -24,6 +27,7 @@ There is no frontend yet. All code lives in the **`daystar` package** under
 - [Setup](#setup)
 - [The data pipeline](#the-data-pipeline)
 - [Running the API](#running-the-api)
+- [Running the frontend](#running-the-frontend)
 - [Testing](#testing)
 - [Lint & format](#lint--format)
 - [Database & schema](#database--schema)
@@ -76,6 +80,8 @@ daystar/
 │   │   └── config.py         # settings loaded from .env
 │   ├── tests/                # pytest suite, mirrors the package layout
 │   └── pyproject.toml        # deps, console scripts, ruff + pytest config
+├── frontend/                 # React/Vite/TS + ECharts day-view UI (Phase 1 UI)
+│   └── src/                  # api/ viewmodel/ chart/ components/ hooks/ theme/
 ├── database/schema.sql       # the single source of truth for the DB schema
 ├── docs/                     # ADRs, API notes, the bundle contract, handoff
 ├── docker-compose.yml        # MariaDB dev database
@@ -189,6 +195,32 @@ curl -s localhost:8000/health
 curl -s localhost:8000/days
 curl -s localhost:8000/days/2026-02-27/bundle
 ```
+
+## Running the frontend
+
+The web day view lives in `frontend/` (React + Vite + TypeScript + ECharts). It
+talks to the API through Vite's dev proxy (`/api/*` → `127.0.0.1:8000`), so start
+the backend first, then:
+
+```bash
+cd frontend
+npm install
+npm run dev          # http://localhost:5173
+```
+
+The frontend stays locked to the bundle contract via TS types generated from the
+live OpenAPI document:
+
+```bash
+npm run gen:types    # regenerate src/api/types.gen.ts (backend must be running)
+npm run build        # tsc -b + vite build
+npm run lint         # eslint
+npm run test         # vitest unit tests (view-model transforms)
+```
+
+The Phase 1 UI design and milestones are in
+[`docs/plans/frontend/phase1_spec.md`](docs/plans/frontend/phase1_spec.md). Point
+the dev proxy elsewhere with `VITE_API_TARGET` if the API isn't on `:8000`.
 
 ## Testing
 

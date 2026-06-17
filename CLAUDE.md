@@ -12,8 +12,9 @@ database keyed by a custom **circadian day**.
 
 All Python code lives in the **`daystar` package** under `backend/daystar/`
 (Python 3.12), installed editable via `backend/pyproject.toml`. All imports are
-absolute from the package root (`from daystar.core... import ...`). There is no
-frontend yet.
+absolute from the package root (`from daystar.core... import ...`). A
+**React/Vite/TypeScript frontend** (the "Phase 1 UI") lives under `frontend/` and
+consumes the bundle API — see the **Frontend** section below.
 
 ## Pipeline architecture
 
@@ -98,6 +99,37 @@ bundler builds a day on one connection (`build_bundle(day, *, session=None)`
 opens its own or uses an injected one); query functions take the session as their
 first argument.
 
+## Frontend (Phase 1 UI)
+
+A single-user web **day view** under `frontend/` (React + Vite + TypeScript +
+**Apache ECharts**, **TanStack Query** for data, **Vitest** for unit tests). It
+consumes the bundle API through Vite's dev proxy (`/api/*` → `127.0.0.1:8000`) and
+stays locked to the contract via TS types **codegen'd from `/openapi.json`** with
+`openapi-typescript` (`npm run gen:types` → `src/api/types.gen.ts`, committed). The
+design + milestones live in **`docs/plans/frontend/phase1_spec.md`**.
+
+UI work is tracked on its own **"Phase N UI"** track, **separate** from the backend
+phase numbers (the API skeleton + data-endpoints work was backend "Phase 8"). What
+shipped here is **Phase 1 UI**; **Phase 2 UI** is next (see `docs/HANDOFF.md`).
+
+Structure (`frontend/src/`):
+- `api/` — `client.ts` (fetch + contract type re-exports), `queries.ts` (TanStack
+  hooks: `useDays`, `useBundle`, neighbor prefetch), `types.gen.ts` (generated).
+- `viewmodel/` — pure **bundle → chart** transforms (the tested core):
+  `circadian.ts` (offset-from-04:00 minutes + axis labels; ECharts never sees
+  timestamps), `series.ts` (`buildMergedHr`/`buildMergedHrv` — Option C
+  highest-resolution-wins merge), `events.ts`, `stress.ts`, `format.ts`.
+- `chart/` — `buildDayOption.ts` (one ECharts `option`: 3 stacked grids — HR, HRV,
+  Events — on a shared circadian X-axis, linked crosshair + unified tooltip, custom
+  event bars, full-height stress shading) and `DayTimeline.tsx`.
+- `components/` (`DayHeader`, `SummaryChips`), `hooks/` (`useDayNavigation`,
+  `useKeyboardNav`), `theme/colors.ts` (event-bar colors shared by bars + chips).
+
+Conventions: light-mode only (dark deferred); event-bar colors live in
+`theme/colors.ts` so bars and chips can't drift; the view-model is the unit-tested
+layer (`*.test.ts` beside each module) while the chart/React layer is verified by
+build + lint + eyeballing. Run from `frontend/`.
+
 ## The circadian day (central design concept)
 
 Events are bucketed into a **04:00→04:00 "circadian day"**, not a calendar day.
@@ -146,6 +178,17 @@ daystar-api
 # Tests (run from backend/, venv active)
 pytest                 # fast offline unit tests (default; DB tests deselected)
 pytest -m db           # DB integration tests (auto-skip if daystar_test absent)
+```
+
+```bash
+# Frontend (run from frontend/; backend must be running for the dev proxy)
+cd frontend
+npm install
+npm run dev            # Vite dev server at http://localhost:5173
+npm run build          # tsc -b + vite build
+npm run lint           # eslint
+npm run test           # vitest unit tests
+npm run gen:types      # regenerate src/api/types.gen.ts from the live /openapi.json
 ```
 
 Dependencies and console-script entry points (`daystar-assemble-oura`,

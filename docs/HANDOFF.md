@@ -37,6 +37,34 @@ See `docs/archive/HANDOFF_2026-06-16.md` for the full record of the Phase 8 work
 (DB lifecycle refactor, API skeleton, data endpoints) and
 `docs/archive/HANDOFF_2026-06-15.md` for how the core pipeline was built.
 
+## Frontend — Phase 1 UI complete ✅
+
+A single-user web **day view** now lives in `frontend/` (React + Vite + TypeScript
++ **Apache ECharts**, **TanStack Query**, **Vitest**). Design + milestones:
+**`docs/plans/frontend/phase1_spec.md`**. CLAUDE.md has the architecture summary.
+
+> **Phase naming:** the UI is tracked on its own **"Phase N UI"** track, separate
+> from the backend phase numbers (the API skeleton + data endpoints were backend
+> "Phase 8"). What shipped is **Phase 1 UI**; **Phase 2 UI** is next (below).
+
+Built in staged milestones M0–M5, each committed separately:
+
+- **M0** Scaffold — Vite/React/TS, TanStack Query, `/api` dev proxy, contract
+  types **codegen'd from `/openapi.json`** (`npm run gen:types`).
+- **M1** Day navigation + header — date title, ←/→ over `/days` (only days with
+  data), neighbor prefetch, summary chips.
+- **M2** HR lane — merged full-day HR (the "Option C" highest-resolution-wins
+  merge), circadian X-axis with 3h rulers.
+- **M3** HRV lane — second grid, linked crosshair, unified HR+HRV tooltip.
+- **M4** Events lane — precedence-ordered "fat bar" custom series (sleep <
+  meditation < run < walk) with R/W glyphs; events surface in the tooltip.
+- **M5** Stress shading — full-height pastel zone bands behind HR/HRV.
+
+The chart is **one ECharts instance** (3 stacked grids on a shared circadian
+X-axis). The **view-model** (`src/viewmodel/`: circadian/series/events/stress) is
+pure and unit-tested; the chart/React layer is verified by build + lint. Run from
+`frontend/`: `npm install && npm run dev` (needs the backend up for the proxy).
+
 ## How to run (from `backend/`, venv active)
 
 ```bash
@@ -57,34 +85,37 @@ ruff check . && ruff format --check .             # lint + format (CI gates on t
 API (default `127.0.0.1:8000`): `/health`, `/days`, `/days/{date}/bundle`,
 `/days/{date}/summary`, plus `/docs` (Swagger) and `/openapi.json`.
 
-## Next milestone — Phase 9: React/Vite frontend
+```bash
+# Frontend (separate shell, from frontend/; backend must be running)
+cd frontend && npm install && npm run dev   # http://localhost:5173
+npm run build && npm run lint && npm run test
+```
 
-**Goal:** a single-user web UI that consumes the stable bundle API. The backend
-needs no new data shapes — the day view is already designed in
-`docs/bundle-contract.md` (full-day HR/HRV panels with background + event
-overlays, the Option C "merge in the renderer" contract, y-axis from
-`summary.physiology`, event selection showing an event's own series, and a stress
-lane). Day navigation comes from `GET /days`.
+## Next milestone — Phase 2 UI
 
-The next session should **design the frontend** before building. Decisions to
-settle first:
+**Goal:** make the day view interactive for exploration. Phase 1 UI established the
+stack, the view-model layer, and the read-only multi-lane day view; Phase 2 builds
+on it. None of this needs new backend data shapes — the bundle already carries
+everything (per-event series, `series.stages`, full event payloads). Forward-compat
+was kept in mind throughout (single `option`, precedence slots reserved).
 
-- **Stack & location.** Confirm React + Vite + TypeScript; decide where it lives
-  (`frontend/` at the repo root is the natural choice) and the package manager.
-- **Type generation.** How TS types are derived from `/openapi.json` (e.g.
-  `openapi-typescript`) and how that step is wired into dev/CI so the contract
-  stays enforced end to end.
-- **Data fetching / state.** Fetch-on-navigate vs. a query cache (e.g. TanStack
-  Query); how the day index from `/days` drives navigation.
-- **Charting.** Which library renders the HR/HRV/stage/stress lanes given the
-  `{start, interval_seconds, items}` series convention and the renderer-side merge
-  + downsampling the contract leaves to the client.
-- **Dev wiring.** Vite dev proxy vs. relying on `API_CORS_ORIGINS`
-  (`http://localhost:5173` is already allowlisted), and the local run story
-  (frontend + API + DB together).
-- **Scope of the first cut.** Likely: day picker (off `/days`) → day view
-  rendering one `/days/{date}/bundle`, starting with the summary + HR panel before
-  the full multi-lane view.
+Likely scope (from `docs/plans/frontend/phase1_spec.md` §10):
+
+- **Event selection** (ECharts `dispatchAction` select) → a **details panel** (the
+  selected event's DB fields) and an **overview panel** (all events for the day).
+- **Zoom mode** — replace the HR/HRV lanes with a single chart of the selected
+  event's HR / HRV / **hypnogram** (`series.stages`; verify the stage codes
+  `1=deep…4=awake` against `docs/api-notes/oura.md` before labeling).
+- **Sleep hypnogram** strip under the sleep bar; add **work / meals / coffee /
+  notes** event glyphs (precedence slots already reserved in `viewmodel/events.ts`).
+
+Smaller follow-ups worth doing along the way:
+
+- **CI type-drift check** on `frontend/src/api/types.gen.ts` (regenerate from
+  `/openapi.json` and fail if it differs), to enforce the contract end to end.
+- **Tree-shake ECharts** — the prod bundle is ~1.3 MB (full ECharts import); using
+  `echarts/core` with explicit component registration would cut it substantially.
+  Cosmetic at personal scale.
 
 ## Carry-forward backend questions (revisit when they bite)
 
