@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback } from 'react'
 import { api } from './client'
 
 // Query-key factory keeps cache keys consistent across hooks and prefetch calls.
@@ -24,4 +25,33 @@ export function useBundle(day: string | null) {
     queryFn: () => api.getBundle(day!),
     enabled: day != null,
   })
+}
+
+/** The derived summary block for one day — the lightweight header source. */
+export function useSummary(day: string | null) {
+  return useQuery({
+    queryKey: queryKeys.summary(day ?? ''),
+    queryFn: () => api.getSummary(day!),
+    enabled: day != null,
+  })
+}
+
+/**
+ * Warm the cache for a set of days so navigating to them is instant. Used to
+ * prefetch the prev/next neighbors of the current day.
+ */
+export function usePrefetchSummaries() {
+  const queryClient = useQueryClient()
+  return useCallback(
+    (days: (string | null | undefined)[]) => {
+      for (const day of days) {
+        if (!day) continue
+        queryClient.prefetchQuery({
+          queryKey: queryKeys.summary(day),
+          queryFn: () => api.getSummary(day),
+        })
+      }
+    },
+    [queryClient],
+  )
 }
