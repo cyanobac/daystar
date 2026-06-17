@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { DayIndexEntry } from '../api/client'
 
 export interface DayNavigation {
@@ -15,19 +15,18 @@ export interface DayNavigation {
 /**
  * Selection + prev/next over the ordered `/days` index. Because `/days` only
  * lists days with data, stepping by array index automatically lands on the next
- * day that has data. Defaults to the most recent day once the index loads.
+ * day that has data. The effective day is *derived* during render: an explicit
+ * selection if it's still in the list, otherwise the most recent day (so it
+ * defaults sensibly and self-heals if the index changes).
  */
 export function useDayNavigation(days: DayIndexEntry[] | undefined): DayNavigation {
-  const [day, setDay] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
 
-  // Pick the most recent day once the index arrives (and recover if the current
-  // selection ever falls out of the list).
-  useEffect(() => {
-    if (!days || days.length === 0) return
-    if (day == null || !days.some((d) => d.date === day)) {
-      setDay(days[days.length - 1].date)
-    }
-  }, [days, day])
+  const day = useMemo(() => {
+    if (!days || days.length === 0) return null
+    if (selected != null && days.some((d) => d.date === selected)) return selected
+    return days[days.length - 1].date
+  }, [days, selected])
 
   const { prevDay, nextDay } = useMemo(() => {
     if (!days || day == null) return { prevDay: null, nextDay: null }
@@ -42,8 +41,8 @@ export function useDayNavigation(days: DayIndexEntry[] | undefined): DayNavigati
     day,
     prevDay,
     nextDay,
-    goPrev: () => prevDay && setDay(prevDay),
-    goNext: () => nextDay && setDay(nextDay),
-    select: setDay,
+    goPrev: () => prevDay && setSelected(prevDay),
+    goNext: () => nextDay && setSelected(nextDay),
+    select: setSelected,
   }
 }

@@ -6,7 +6,6 @@ import { api } from './client'
 export const queryKeys = {
   days: ['days'] as const,
   bundle: (day: string) => ['bundle', day] as const,
-  summary: (day: string) => ['summary', day] as const,
 }
 
 /** The day index drives navigation; it rarely changes within a session. */
@@ -18,7 +17,10 @@ export function useDays() {
   })
 }
 
-/** The full bundle for one circadian day. `enabled` guards the no-day case. */
+/**
+ * The full bundle for one circadian day — the day view's single data source
+ * (chart + header summary both read from it). `enabled` guards the no-day case.
+ */
 export function useBundle(day: string | null) {
   return useQuery({
     queryKey: queryKeys.bundle(day ?? ''),
@@ -27,28 +29,19 @@ export function useBundle(day: string | null) {
   })
 }
 
-/** The derived summary block for one day — the lightweight header source. */
-export function useSummary(day: string | null) {
-  return useQuery({
-    queryKey: queryKeys.summary(day ?? ''),
-    queryFn: () => api.getSummary(day!),
-    enabled: day != null,
-  })
-}
-
 /**
  * Warm the cache for a set of days so navigating to them is instant. Used to
  * prefetch the prev/next neighbors of the current day.
  */
-export function usePrefetchSummaries() {
+export function usePrefetchBundles() {
   const queryClient = useQueryClient()
   return useCallback(
     (days: (string | null | undefined)[]) => {
       for (const day of days) {
         if (!day) continue
         queryClient.prefetchQuery({
-          queryKey: queryKeys.summary(day),
-          queryFn: () => api.getSummary(day),
+          queryKey: queryKeys.bundle(day),
+          queryFn: () => api.getBundle(day),
         })
       }
     },
