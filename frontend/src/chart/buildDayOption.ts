@@ -1,22 +1,30 @@
-import type { EChartsOption } from 'echarts'
+import type {
+  CustomSeriesRenderItemAPI,
+  CustomSeriesRenderItemParams,
+  CustomSeriesRenderItemReturn,
+  EChartsOption,
+} from 'echarts'
 import type { BundleResponse } from '../api/client'
 import { buildMergedHr, buildMergedHrv, type LineData } from '../viewmodel/series'
+import { buildTimelineEvents } from '../viewmodel/events'
 import { CIRCADIAN_MINUTES, formatCircadianLabel } from '../viewmodel/circadian'
 
 const HR_COLOR = '#c0392b'
 const HRV_COLOR = '#2980b9'
 const RULER_COLOR = '#eee'
+const EVENT_BAR_HEIGHT = 16
 
 // Vertical layout (pixels). Lanes share the circadian X-axis; only the bottom
-// lane shows time labels. Events/stress lanes are added in later milestones.
+// (events) lane shows time labels. Stress shading is added in M5.
 const LAYOUT = {
   left: 56,
   right: 24,
-  hr: { top: 28, height: 150 },
-  hrv: { top: 28 + 150 + 30, height: 130 },
+  hr: { top: 28, height: 130 },
+  hrv: { top: 184, height: 110 },
+  events: { top: 316, height: 38 },
 }
 /** Total chart height the grids need, incl. bottom label gutter. */
-export const CHART_HEIGHT = LAYOUT.hrv.top + LAYOUT.hrv.height + 40
+export const CHART_HEIGHT = LAYOUT.events.top + LAYOUT.events.height + 38
 
 /** Pad a [min,max] range a little; fall back to a sane default if absent. */
 function axisRange(
@@ -45,12 +53,14 @@ function nearestValue(data: LineData, x: number, maxDist = 10): number | null {
 }
 
 /**
- * Build the ECharts option for the day view. M3: stacked HR + HRV lanes on the
- * shared circadian X-axis, a linked crosshair, and a combined tooltip.
+ * Build the ECharts option for the day view. M4: HR + HRV line lanes plus an
+ * events lane of overlapping precedence-ordered bars, all on the shared
+ * circadian X-axis with a linked crosshair and an events-aware tooltip.
  */
 export function buildDayOption(bundle: BundleResponse): EChartsOption {
   const hrData = buildMergedHr(bundle)
   const hrvData = buildMergedHrv(bundle)
+  const events = buildTimelineEvents(bundle)
   const phys = bundle.summary.physiology
   const [hrMin, hrMax] = axisRange(phys.hr.min, phys.hr.max, [40, 120])
   const [hrvMin, hrvMax] = axisRange(phys.hrv.min, phys.hrv.max, [0, 100])
@@ -63,26 +73,84 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
     axisTick: { show: false },
     splitLine: { show: true, lineStyle: { color: RULER_COLOR } },
   }
+  const hiddenValueAxis = (gridIndex: number, name: string) => ({
+    type: 'value' as const,
+    gridIndex,
+    name,
+    nameTextStyle: { align: 'right' as const },
+    min: 0,
+    max: 1,
+    axisLabel: { show: false },
+    axisLine: { show: false },
+    axisTick: { show: false },
+    splitLine: { show: false },
+  })
+
+  // Each event is a precedence-ordered bar. value = [start, end, glyph]; the
+  // bar color rides on itemStyle so api.style() picks it up in renderItem.
+  const eventData = events.map((e) => ({
+    value: [e.start, e.end, e.glyph ?? ''],
+    itemStyle: { color: e.color },
+  }))
+
+  const renderEventBar = (
+    params: CustomSeriesRenderItemParams,
+    api: CustomSeriesRenderItemAPI,
+  ): CustomSeriesRenderItemReturn => {
+    const start = api.value(0) as number
+    const end = api.value(1) as number
+    const glyph = api.value(2) as string
+    const x0 = api.coord([start, 0])[0]
+    const x1 = api.coord([end, 0])[0]
+    const cs = params.coordSys as unknown as { y: number; height: number }
+    const y = cs.y + cs.height / 2 - EVENT_BAR_HEIGHT / 2
+    const width = Math.max(1, x1 - x0)
+
+    const children: Record<string, unknown>[] = [
+      {
+        type: 'rect',
+        shape: { x: x0, y, width, height: EVENT_BAR_HEIGHT, r: 3 },
+        style: api.style(),
+      },
+    ]
+    if (glyph && width > 12) {
+      children.push({
+        type: 'text',
+        style: {
+          text: glyph,
+          x: (x0 + x1) / 2,
+          y: cs.y + cs.height / 2,
+          textAlign: 'center',
+          textVerticalAlign: 'middle',
+          fill: '#fff',
+          fontSize: 11,
+          fontWeight: 'bold',
+        },
+      })
+    }
+    return { type: 'group', children } as unknown as CustomSeriesRenderItemReturn
+  }
 
   return {
     animation: false,
     grid: [
       { left: LAYOUT.left, right: LAYOUT.right, top: LAYOUT.hr.top, height: LAYOUT.hr.height },
       { left: LAYOUT.left, right: LAYOUT.right, top: LAYOUT.hrv.top, height: LAYOUT.hrv.height },
+      { left: LAYOUT.left, right: LAYOUT.right, top: LAYOUT.events.top, height: LAYOUT.events.height },
     ],
     xAxis: [
-      // HR lane: rulers but no time labels (the bottom lane carries them).
       { ...sharedXAxis, gridIndex: 0, axisLabel: { show: false } },
-      // HRV lane: rulers + wall-clock labels.
+      { ...sharedXAxis, gridIndex: 1, axisLabel: { show: false } },
       {
         ...sharedXAxis,
-        gridIndex: 1,
+        gridIndex: 2,
         axisLabel: { formatter: (v: number) => formatCircadianLabel(v) },
       },
     ],
     yAxis: [
       { type: 'value', gridIndex: 0, name: 'HR', nameTextStyle: { align: 'right' }, min: hrMin, max: hrMax },
       { type: 'value', gridIndex: 1, name: 'HRV', nameTextStyle: { align: 'right' }, min: hrvMin, max: hrvMax },
+      hiddenValueAxis(2, 'Events'),
     ],
     axisPointer: {
       link: [{ xAxisIndex: 'all' }],
@@ -97,11 +165,11 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
         const hr = nearestValue(hrData, x)
         const hrv = nearestValue(hrvData, x)
         const fmt = (v: number | null, unit: string) => (v == null ? '—' : `${Math.round(v)} ${unit}`)
-        return [
-          formatCircadianLabel(x),
-          `HR: ${fmt(hr, 'bpm')}`,
-          `HRV: ${fmt(hrv, 'ms')}`,
-        ].join('<br/>')
+        const lines = [formatCircadianLabel(x), `HR: ${fmt(hr, 'bpm')}`, `HRV: ${fmt(hrv, 'ms')}`]
+        for (const e of events) {
+          if (x >= e.start && x <= e.end) lines.push(`${e.label}: ${e.startClock}–${e.endClock}`)
+        }
+        return lines.join('<br/>')
       },
     },
     series: [
@@ -128,6 +196,15 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
         sampling: 'lttb',
         lineStyle: { width: 1.5, color: HRV_COLOR },
         emphasis: { disabled: true },
+      },
+      {
+        type: 'custom',
+        name: 'Events',
+        xAxisIndex: 2,
+        yAxisIndex: 2,
+        data: eventData,
+        renderItem: renderEventBar,
+        silent: true,
       },
     ],
   }
