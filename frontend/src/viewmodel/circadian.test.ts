@@ -20,17 +20,28 @@ describe('toCircadianMinutes', () => {
 })
 
 describe('formatCircadianLabel', () => {
-  it('maps minute 0 to the 04:00 anchor', () => {
-    expect(formatCircadianLabel(0)).toBe('04:00')
+  const aligned = new Date('2026-02-26T04:00:00') // 24h-aligned anchor (04:00)
+
+  it('maps minute 0 to the anchor wall-clock', () => {
+    expect(formatCircadianLabel(0, aligned)).toBe('04:00')
   })
 
   it('formats 3-hour ticks across the day', () => {
-    expect(formatCircadianLabel(180)).toBe('07:00')
-    expect(formatCircadianLabel(720)).toBe('16:00')
-    expect(formatCircadianLabel(1200)).toBe('00:00')
+    expect(formatCircadianLabel(180, aligned)).toBe('07:00')
+    expect(formatCircadianLabel(720, aligned)).toBe('16:00')
+    expect(formatCircadianLabel(1200, aligned)).toBe('00:00')
   })
 
-  it('wraps back to 04:00 at the end of the day', () => {
-    expect(formatCircadianLabel(1440)).toBe('04:00')
+  it('wraps back to the anchor at the end of the day', () => {
+    expect(formatCircadianLabel(1440, aligned)).toBe('04:00')
+  })
+
+  it('tracks a shifted anchor (offset / wide-mode centering)', () => {
+    // -3h offset → anchor at 01:00, so minute 0 reads 01:00.
+    expect(formatCircadianLabel(0, new Date('2026-02-26T01:00:00'))).toBe('01:00')
+    // 48h-aligned → anchor at 16:00 the prior day; the day's 04:00 sits centered.
+    const wide = new Date('2026-02-25T16:00:00')
+    expect(formatCircadianLabel(0, wide)).toBe('16:00')
+    expect(formatCircadianLabel(720, wide)).toBe('04:00')
   })
 })

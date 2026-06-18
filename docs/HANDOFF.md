@@ -1,6 +1,6 @@
 # Daystar — Session Handoff
 
-_Last updated: 2026-06-18 (session 2)_
+_Last updated: 2026-06-18 (session 3)_
 
 The "where we left off and what's next" note. 
 
@@ -20,7 +20,30 @@ The three carry-forward items below are all done. No committed next milestone �
 see "Known follow-ups" in `docs/frontend.md` for remaining polish ideas
 (wide-window tick density, neighbor-day summary chips, side panel, etc.).
 
-## Work completed this session + key decisions
+## Work completed this session (session 3) — chart/UI refinements
+
+Branch `chart-resize-refinements` (one PR). Iterative polish on the responsive
+work from session 2:
+
+1. **Responsive height, round 2.** Fixed the asymmetric resize bug (charts grew to
+   fill but wouldn't shrink back without a reload). Root cause: `.app` used
+   `min-height: 100dvh`, so the chart's explicit pixel height could grow the page
+   and spring the flex card back to its old size — the `ResizeObserver` then never
+   saw the shrink. Fix: `.app` now uses a **definite `height: 100dvh`** and
+   `.chart-card` uses **`overflow: hidden`**. Lowered the chart `min-height` floor
+   to **320px**.
+2. **Horizontal floor.** Added `min-width: 720px` on `.app` so narrow widths scroll
+   instead of squashing the date / colliding the 48h tick labels.
+3. **Header reflow.** `DayHeader` collapsed from two rows to one ordered row:
+   ←, ◀ −3h, date, 24/36/48, aligned, +3h ▶, →, theme.
+4. **Date format.** `formatDayTitle` → `Sat 2026-02-28`; `h1` shrunk to 16px / 500
+   weight / tabular-nums (was the global 28px/600).
+5. **Axis-label bug fix.** `formatCircadianLabel(min, anchor)` now derives its
+   origin from the **anchor's wall-clock**, not a fixed 04:00 — labels/tooltips
+   were only correct in 24h-aligned before (36/48h centering and any offset rotated
+   them). Decision: wall-clock that tracks the window (not circadian-relative).
+
+## Work completed (session 2) + key decisions
 
 All three carry-forward items knocked out (branch `frontend-ci-and-chart-polish`):
 

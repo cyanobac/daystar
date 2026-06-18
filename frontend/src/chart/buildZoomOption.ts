@@ -66,7 +66,7 @@ export function buildZoomOption(
       min: winStart,
       max: winEnd,
       // Only the bottom lane shows the clock labels.
-      label: i === lanes.length - 1 ? (v: number) => formatCircadianLabel(v) : false,
+      label: i === lanes.length - 1 ? (v: number) => formatCircadianLabel(v, anchor) : false,
     }),
   )
 
@@ -103,7 +103,7 @@ export function buildZoomOption(
       formatter: (params) => {
         const p = Array.isArray(params) ? params[0] : params
         const x = p.axisValue as number
-        const lines = [formatCircadianLabel(x)]
+        const lines = [formatCircadianLabel(x, anchor)]
         for (const { id, data } of laneData) {
           if (id === 'hypno') {
             const s = nearestValue(data, x, 5)
