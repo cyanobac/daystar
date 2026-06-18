@@ -2,6 +2,27 @@
   max-width: 960px;
   margin: 0 auto;
   padding: 24px;
+  box-sizing: border-box;
+  /* Fill the viewport so the chart can grow to fit; grows past it if content
+     (header + chips + the chart's min-height) needs more room. */
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The timeline owns the leftover vertical space below the header/chips. */
+.day-timeline {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The bordered chart card fills the timeline, with a floor so it never shrinks
+   below the original tuned look on short viewports. */
+.chart-card {
+  flex: 1;
+  min-height: 520px;
 }
 
 .error {

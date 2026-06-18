@@ -6,9 +6,10 @@ theme, per-event hover detail, and click-to-zoom into a single event. The window
 can be **widened** (24h / 36h / 48h, centered on the selected day) and **slid**
 earlier/later by an hour offset, to frame a sleep that spans the 04:00 boundary.
 
-Stack: **React + Vite + TypeScript**, **Apache ECharts** (via `echarts-for-react`),
-**TanStack Query** for data, **Vitest** for unit tests. Light/personal scale,
-localhost-first.
+Stack: **React + Vite + TypeScript**, **Apache ECharts** (tree-shaken
+`echarts/core` build registered in `chart/echarts.ts`, rendered via
+`echarts-for-react/lib/core`), **TanStack Query** for data, **Vitest** for unit
+tests. Light/personal scale, localhost-first.
 
 This is the current-state reference. The original design plan lives in
 `docs/plans/frontend/phase1_spec.md`; what shipped is recorded session-by-session
@@ -83,13 +84,18 @@ stage code) and color is applied in the chart/components from the active theme.
 
 ### `src/chart/` — ECharts assembly
 
-- `buildDayOption.ts` — `buildDayOption(bundle, theme, events, window)` → one
-  ECharts `option` with **four stacked grids** on a shared circadian X-axis:
+- `echarts.ts` — the tree-shaken ECharts registration point: `echarts/core` +
+  line/custom charts, grid/tooltip/axisPointer components, canvas renderer. Adding
+  a chart feature means registering its module here. `DayTimeline` passes this
+  instance to `echarts-for-react/lib/core`.
+- `buildDayOption.ts` — `buildDayOption(bundle, theme, events, window, height)` →
+  one ECharts `option` with **four stacked grids** on a shared circadian X-axis:
   hypnogram, HR, HRV (line lanes), and an events lane of overlapping
   precedence-ordered "fat bars". The X-axis max is `window.minutes` (1440 / 2160 /
   2880) and `window.anchor` is threaded to the builders. Linked crosshair + unified
-  tooltip over the data lanes; full-height stress shading behind them. Exports
-  `CHART_HEIGHT` and `ZOOM_CHART_HEIGHT`.
+  tooltip over the data lanes; full-height stress shading behind them. The lane
+  `LAYOUT` is tuned for the `CHART_HEIGHT` baseline and **scaled uniformly** to the
+  measured `height` so the chart fills the viewport while keeping its proportions.
 - `buildZoomOption.ts` — the zoom `option`: the selected event's time window
   across only its relevant lanes, y-axes autoscaled to the event. Reuses the
   day-wide series builders (passed the window `anchor`) and just windows the
@@ -172,7 +178,10 @@ chips while zoomed.
 - ECharts works entirely in **circadian minutes** — never timestamps.
 - Color lives in `theme/theme.ts` (mirrored by the `data-theme` CSS tokens); the
   view-model never bakes in color.
-- Chart heights are fixed constants (`CHART_HEIGHT`, `ZOOM_CHART_HEIGHT`).
+- Chart height is **viewport-driven**: the `.chart-card` flex-fills the page (with
+  a `min-height` floor), a `ResizeObserver` (`hooks/useElementSize.ts`) measures it,
+  and the builders scale their lanes to that height. `CHART_HEIGHT` /
+  `ZOOM_CHART_HEIGHT` are the proportion baselines + fallbacks.
 - `ReactECharts notMerge` is used so the day (4 grids) ↔ zoom (1–3 grids) swap is clean.
 
 ## Run (from `frontend/`; backend must be up for the dev proxy)
@@ -186,12 +195,12 @@ npm run test         # vitest unit tests (view-model + viewWindow + zoom-layout)
 npm run gen:types    # regenerate src/api/types.gen.ts from the live /openapi.json
 ```
 
+CI regenerates `types.gen.ts` from an **offline** schema dump
+(`python -m daystar.tools.dump_openapi`) and fails on any diff, then runs lint /
+test / build (the `frontend` job in `.github/workflows/ci.yml`).
+
 ## Known follow-ups
 
-- A **CI type-drift check** on `types.gen.ts` (regenerate, fail on diff).
-- **Tree-shake ECharts** (`echarts/core` + explicit registration) — prod bundle
-  ~1.3 MB from the full import.
-- **Responsive chart height** instead of fixed constants.
 - **Wide-window polish**: the X-axis keeps 3h ticks at 48h (16 labels — a bit
   dense), and the summary chips still reflect only the selected day in 36/48h
   windows (neighbor days aren't summarized).

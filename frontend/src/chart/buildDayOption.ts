@@ -45,14 +45,35 @@ const LAYOUT = {
   hrv: { top: 305, height: 110 }, // 42px gap above; ends 415
   events: { top: 455, height: 38 }, // 40px gap above
 }
-/** Total chart height the grids need, incl. bottom label gutter. */
+/**
+ * Baseline height the LAYOUT pixel offsets are tuned for. The chart fills its
+ * (viewport-driven) container; we scale the LAYOUT uniformly to that container's
+ * height, so this is the fallback when no measured height is available yet.
+ */
 export const CHART_HEIGHT = LAYOUT.events.top + LAYOUT.events.height + 38
 
-/**
- * Zoom view is taller: it hides the day header + summary chips, so the chart
- * reclaims that vertical space (~the header+chips height) to fill the page.
- */
+/** Zoom-view fallback height; the zoom builder also takes a measured height. */
 export const ZOOM_CHART_HEIGHT = CHART_HEIGHT + 70
+
+type Lane = { top: number; height: number }
+
+/**
+ * Scale the tuned LAYOUT lane offsets to fill `height`, preserving their
+ * proportions (uniform vertical scale). Horizontal margins don't scale.
+ */
+function scaleLanes(height: number): Record<'hypno' | 'hr' | 'hrv' | 'events', Lane> {
+  const s = height / CHART_HEIGHT
+  const lane = (g: Lane): Lane => ({
+    top: Math.round(g.top * s),
+    height: Math.round(g.height * s),
+  })
+  return {
+    hypno: lane(LAYOUT.hypno),
+    hr: lane(LAYOUT.hr),
+    hrv: lane(LAYOUT.hrv),
+    events: lane(LAYOUT.events),
+  }
+}
 
 /**
  * Build the ECharts option for the day view: HR + HRV line lanes, a hypnogram
@@ -65,8 +86,10 @@ export function buildDayOption(
   theme: Theme,
   events: TimelineEvent[],
   window: ViewWindow,
+  height: number = CHART_HEIGHT,
 ): EChartsOption {
   const c = theme.chart
+  const lanes = scaleLanes(height)
   const { anchor, minutes: xMax } = window
   const hrData = buildMergedHr(bundle, anchor)
   const hrvData = buildMergedHrv(bundle, anchor)
@@ -166,7 +189,7 @@ export function buildDayOption(
 
   return {
     animation: false,
-    grid: [LAYOUT.hr, LAYOUT.hrv, LAYOUT.events, LAYOUT.hypno].map((g) => ({
+    grid: [lanes.hr, lanes.hrv, lanes.events, lanes.hypno].map((g) => ({
       left: LAYOUT.left,
       right: LAYOUT.right,
       top: g.top,

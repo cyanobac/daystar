@@ -150,11 +150,16 @@ Structure (`frontend/src/`):
   `format.ts`. Builders take an explicit `anchor: Date` (+ window width for the
   clamped ones), not `bundle.day_start`. **Theme-agnostic** — returns
   `kind`/`zone`/stage ids, not colors.
-- `chart/` — `buildDayOption.ts` (the day option; x-axis max = `window.minutes`),
-  `buildZoomOption.ts` (the zoom option), `zoomLayout.ts` (pure, tested:
-  `lanesForKind` + `computeLaneGrids`), `chartShared.ts` (axis/series factories +
-  `axisRange`/`nearestValue`/`windowMinMax` shared by both builders),
-  `DayTimeline.tsx`.
+- `chart/` — `echarts.ts` (tree-shaken `echarts/core` build: line/custom charts,
+  grid/tooltip/axisPointer components, canvas renderer — register new chart
+  features here), `buildDayOption.ts` (the day option; x-axis max =
+  `window.minutes`; lane `LAYOUT` scaled uniformly to a measured `height`),
+  `buildZoomOption.ts` (the zoom option; also height-parametric), `zoomLayout.ts`
+  (pure, tested: `lanesForKind` + `computeLaneGrids`), `chartShared.ts`
+  (axis/series factories + `axisRange`/`nearestValue`/`windowMinMax` shared by both
+  builders), `DayTimeline.tsx` (renders via `echarts-for-react/lib/core` + the
+  tree-shaken instance; a `ResizeObserver` (`hooks/useElementSize.ts`) measures the
+  flex-filled chart card so the chart fills the viewport).
 - `components/` (`DayHeader` incl. 24/36/48h selector + ±offset controls + theme
   toggle, `SummaryChips`), `hooks/` (`useDayNavigation`, `useKeyboardNav`),
   `theme/` (`theme.ts` light/dark palettes, `ThemeProvider.tsx` + `themeContext.ts`).
@@ -231,9 +236,15 @@ npm run gen:types      # regenerate src/api/types.gen.ts from the live /openapi.
 Dependencies and console-script entry points (`daystar-assemble-oura`,
 `daystar-assemble-apple`, `daystar-import-oura`, `daystar-import-apple`,
 `daystar-import-stress`, `daystar-build-bundle`, `daystar-apply-schema`,
-`daystar-api`) are
+`daystar-dump-openapi`, `daystar-api`) are
 declared in `backend/pyproject.toml`; `requirements.txt` is a legacy pinned
 freeze.
+
+`daystar.tools.dump_openapi` prints the FastAPI OpenAPI schema to stdout by
+calling `app.openapi()` in-process — **no server, no DB** (the pool stays lazy).
+CI uses it to regenerate `frontend/src/api/types.gen.ts` offline and fail on drift
+(the `frontend` job in `.github/workflows/ci.yml`, which also runs the frontend
+lint/test/build).
 
 **Lint/format**: `ruff` is configured in `backend/pyproject.toml`
 (`[tool.ruff]`). Run from `backend/`: `ruff check .` (lint) and `ruff format .`
