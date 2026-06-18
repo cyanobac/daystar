@@ -1,0 +1,117 @@
+import type { EChartsOption } from 'echarts'
+import type { BundleResponse } from '../api/client'
+import type { Theme } from '../theme/theme'
+import type { TimelineEvent } from '../viewmodel/events'
+import { buildMergedHr, buildMergedHrv, type LineData } from '../viewmodel/series'
+import { buildHypnogram, STAGE_LABELS } from '../viewmodel/hypnogram'
+import { toCircadianMinutes, formatCircadianLabel } from '../viewmodel/circadian'
+import { CHART_HEIGHT } from './buildDayOption'
+import {
+  axisRange,
+  lineSeries,
+  nearestValue,
+  stageYAxis,
+  valueYAxis,
+  windowMinMax,
+  xAxisFor,
+} from './chartShared'
+import { lanesForKind, computeLaneGrids, type LaneId } from './zoomLayout'
+
+const MARGIN = { left: 56, right: 24 }
+
+/**
+ * Build the ECharts option for the zoom view: the selected event's time window
+ * across only the lanes relevant to its kind (sleep → hypnogram/HR/HRV,
+ * meditation → HR/HRV, workout → HR), each y-axis autoscaled to the event's own
+ * data. Reuses the day-wide series builders and just windows the x-axis.
+ */
+export function buildZoomOption(
+  bundle: BundleResponse,
+  event: TimelineEvent,
+  theme: Theme,
+): EChartsOption {
+  const c = theme.chart
+  const dayStart = new Date(bundle.day_start)
+  const winStart = toCircadianMinutes(event.startTs, dayStart)
+  const winEnd = toCircadianMinutes(event.endTs, dayStart)
+
+  const lanes = lanesForKind(event.kind)
+  const grids = computeLaneGrids(lanes.length, CHART_HEIGHT)
+
+  // Per-lane data, kept for the shared tooltip lookup.
+  const laneData: { id: LaneId; data: LineData }[] = lanes.map((id) => ({
+    id,
+    data:
+      id === 'hr' ? buildMergedHr(bundle) : id === 'hrv' ? buildMergedHrv(bundle) : buildHypnogram(bundle),
+  }))
+
+  const grid = grids.map((g) => ({
+    left: MARGIN.left,
+    right: MARGIN.right,
+    top: g.top,
+    height: g.height,
+    show: true,
+    borderColor: c.panelBorder,
+    borderWidth: 1,
+  }))
+
+  const xAxis = lanes.map((_, i) =>
+    xAxisFor(c, {
+      gridIndex: i,
+      min: winStart,
+      max: winEnd,
+      // Only the bottom lane shows the clock labels.
+      label: i === lanes.length - 1 ? (v: number) => formatCircadianLabel(v) : false,
+    }),
+  )
+
+  const yAxis = laneData.map(({ id, data }, i) => {
+    if (id === 'hypno') return stageYAxis(c, i)
+    const [lo, hi] = windowMinMax(data, winStart, winEnd)
+    const fallback: [number, number] = id === 'hr' ? [40, 120] : [0, 100]
+    return valueYAxis(c, i, id === 'hr' ? 'HR' : 'HRV', axisRange(lo, hi, fallback))
+  })
+
+  const series = laneData.map(({ id, data }, i) =>
+    lineSeries({
+      name: id === 'hr' ? 'HR' : id === 'hrv' ? 'HRV' : 'Sleep',
+      xAxisIndex: i,
+      yAxisIndex: i,
+      data,
+      color: id === 'hr' ? c.hrLine : id === 'hrv' ? c.hrvLine : theme.event.sleep,
+      ...(id === 'hypno' ? { step: 'end' as const } : {}),
+    }),
+  )
+
+  return {
+    animation: false,
+    grid,
+    xAxis,
+    yAxis,
+    axisPointer: { link: [{ xAxisIndex: 'all' }], snap: true },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'line' },
+      backgroundColor: c.tooltipBg,
+      borderColor: c.tooltipBorder,
+      textStyle: { color: c.tooltipText },
+      formatter: (params) => {
+        const p = Array.isArray(params) ? params[0] : params
+        const x = p.axisValue as number
+        const lines = [formatCircadianLabel(x)]
+        for (const { id, data } of laneData) {
+          if (id === 'hypno') {
+            const s = nearestValue(data, x, 5)
+            if (s != null) lines.push(`Sleep: ${STAGE_LABELS[s] ?? '—'}`)
+          } else {
+            const v = nearestValue(data, x)
+            const unit = id === 'hr' ? 'bpm' : 'ms'
+            lines.push(`${id.toUpperCase()}: ${v == null ? '—' : `${Math.round(v)} ${unit}`}`)
+          }
+        }
+        return lines.join('<br/>')
+      },
+    },
+    series,
+  }
+}

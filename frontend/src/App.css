@@ -47,6 +47,34 @@
   font-size: 18px;
 }
 
+/* Zoom mode: back control + selected-event title above the chart. */
+.zoom-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.zoom-bar button {
+  font-size: 14px;
+  line-height: 1;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.zoom-bar button:hover {
+  background: var(--panel-hover);
+}
+
+.zoom-title {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
 /* Summary chips */
 .chips {
   display: flex;

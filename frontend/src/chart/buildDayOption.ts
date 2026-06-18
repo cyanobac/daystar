@@ -6,13 +6,21 @@ import type {
 } from 'echarts'
 import type { BundleResponse } from '../api/client'
 import type { Theme } from '../theme/theme'
-import { buildMergedHr, buildMergedHrv, type LineData } from '../viewmodel/series'
-import { buildTimelineEvents } from '../viewmodel/events'
+import { buildMergedHr, buildMergedHrv } from '../viewmodel/series'
+import type { TimelineEvent } from '../viewmodel/events'
 import type { EventDetail } from '../viewmodel/eventDetails'
 import { buildStressIntervals } from '../viewmodel/stress'
 import { buildHypnogram, STAGE_LABELS } from '../viewmodel/hypnogram'
 import { CIRCADIAN_MINUTES, formatCircadianLabel } from '../viewmodel/circadian'
 import { titleCase } from '../viewmodel/format'
+import {
+  axisRange,
+  lineSeries,
+  nearestValue,
+  stageYAxis,
+  valueYAxis,
+  xAxisFor,
+} from './chartShared'
 
 const EVENT_BAR_HEIGHT = 16
 
@@ -39,58 +47,26 @@ const LAYOUT = {
 /** Total chart height the grids need, incl. bottom label gutter. */
 export const CHART_HEIGHT = LAYOUT.events.top + LAYOUT.events.height + 38
 
-/** Pad a [min,max] range a little; fall back to a sane default if absent. */
-function axisRange(
-  min: number | null,
-  max: number | null,
-  fallback: [number, number],
-): [number, number] {
-  if (min == null || max == null) return fallback
-  const pad = Math.max(2, Math.round((max - min) * 0.08))
-  return [Math.floor(min - pad), Math.ceil(max + pad)]
-}
-
-/** Nearest non-null value in a line series within `maxDist` minutes of `x`. */
-function nearestValue(data: LineData, x: number, maxDist = 10): number | null {
-  let best: number | null = null
-  let bestDist = Infinity
-  for (const [t, v] of data) {
-    if (v == null) continue
-    const dist = Math.abs(t - x)
-    if (dist < bestDist) {
-      bestDist = dist
-      best = v
-    }
-  }
-  return bestDist <= maxDist ? best : null
-}
-
 /**
- * Build the ECharts option for the day view. M4: HR + HRV line lanes plus an
- * events lane of overlapping precedence-ordered bars, all on the shared
- * circadian X-axis with a linked crosshair and an events-aware tooltip.
+ * Build the ECharts option for the day view: HR + HRV line lanes, a hypnogram
+ * lane, and an events lane of overlapping precedence-ordered bars, all on the
+ * shared circadian X-axis with a linked crosshair. `events` is passed in so the
+ * caller (DayTimeline) can map an event click back to the same array.
  */
-export function buildDayOption(bundle: BundleResponse, theme: Theme): EChartsOption {
+export function buildDayOption(
+  bundle: BundleResponse,
+  theme: Theme,
+  events: TimelineEvent[],
+): EChartsOption {
   const c = theme.chart
   const hrData = buildMergedHr(bundle)
   const hrvData = buildMergedHrv(bundle)
   const hypnoData = buildHypnogram(bundle)
-  const events = buildTimelineEvents(bundle)
   const stress = buildStressIntervals(bundle)
   const phys = bundle.summary.physiology
   const [hrMin, hrMax] = axisRange(phys.hr.min, phys.hr.max, [40, 120])
   const [hrvMin, hrvMax] = axisRange(phys.hrv.min, phys.hrv.max, [0, 100])
 
-  const sharedXAxis = {
-    type: 'value' as const,
-    min: 0,
-    max: CIRCADIAN_MINUTES,
-    interval: 180, // 3-hour rulers
-    axisTick: { show: false },
-    axisLine: { lineStyle: { color: c.panelBorder } },
-    axisLabel: { color: c.axisText },
-    splitLine: { show: true, lineStyle: { color: c.ruler } },
-  }
   const hiddenValueAxis = (gridIndex: number, name: string) => ({
     type: 'value' as const,
     gridIndex,
@@ -191,55 +167,24 @@ export function buildDayOption(bundle: BundleResponse, theme: Theme): EChartsOpt
       borderWidth: 1,
     })),
     xAxis: [
-      { ...sharedXAxis, gridIndex: 0, axisLabel: { show: false } },
-      { ...sharedXAxis, gridIndex: 1, axisLabel: { show: false } },
-      {
-        ...sharedXAxis,
+      xAxisFor(c, { gridIndex: 0, min: 0, max: CIRCADIAN_MINUTES, interval: 180 }),
+      xAxisFor(c, { gridIndex: 1, min: 0, max: CIRCADIAN_MINUTES, interval: 180 }),
+      // Events lane is decoupled: no shared crosshair, its own item tooltip.
+      xAxisFor(c, {
         gridIndex: 2,
-        axisLabel: { color: c.axisText, formatter: (v: number) => formatCircadianLabel(v) },
-        // Events lane is decoupled: no shared crosshair, its own item tooltip.
-        axisPointer: { show: false },
-      },
-      { ...sharedXAxis, gridIndex: 3, axisLabel: { show: false } },
+        min: 0,
+        max: CIRCADIAN_MINUTES,
+        interval: 180,
+        label: (v: number) => formatCircadianLabel(v),
+        pointer: false,
+      }),
+      xAxisFor(c, { gridIndex: 3, min: 0, max: CIRCADIAN_MINUTES, interval: 180 }),
     ],
     yAxis: [
-      {
-        type: 'value',
-        gridIndex: 0,
-        name: 'HR',
-        nameTextStyle: { align: 'right', color: c.axisText },
-        axisLabel: { color: c.axisText },
-        axisLine: { lineStyle: { color: c.panelBorder } },
-        splitLine: { lineStyle: { color: c.ruler } },
-        min: hrMin,
-        max: hrMax,
-      },
-      {
-        type: 'value',
-        gridIndex: 1,
-        name: 'HRV',
-        nameTextStyle: { align: 'right', color: c.axisText },
-        axisLabel: { color: c.axisText },
-        axisLine: { lineStyle: { color: c.panelBorder } },
-        splitLine: { lineStyle: { color: c.ruler } },
-        min: hrvMin,
-        max: hrvMax,
-      },
+      valueYAxis(c, 0, 'HR', [hrMin, hrMax]),
+      valueYAxis(c, 1, 'HRV', [hrvMin, hrvMax]),
       hiddenValueAxis(2, 'Events'),
-      {
-        type: 'value',
-        gridIndex: 3,
-        name: 'Sleep',
-        nameTextStyle: { align: 'right', color: c.axisText },
-        // Stage code is the y position (4=awake on top … 1=deep at bottom); 0/5
-        // are padding rows with no label so the line never rides the border.
-        axisLabel: { color: c.axisText, formatter: (v: number) => STAGE_LABELS[v] ?? '' },
-        axisLine: { lineStyle: { color: c.panelBorder } },
-        splitLine: { lineStyle: { color: c.ruler } },
-        min: 0,
-        max: 5,
-        interval: 1,
-      },
+      stageYAxis(c, 3),
     ],
     axisPointer: {
       // Link the data lanes only (HR=0, HRV=1, hypnogram=3); the events lane (2)
@@ -275,42 +220,9 @@ export function buildDayOption(bundle: BundleResponse, theme: Theme): EChartsOpt
       stressSeries(0, 0),
       stressSeries(1, 1),
       stressSeries(3, 3),
-      {
-        type: 'line',
-        name: 'Sleep',
-        xAxisIndex: 3,
-        yAxisIndex: 3,
-        data: hypnoData,
-        step: 'end', // each stage holds until the next epoch
-        showSymbol: false,
-        connectNulls: false,
-        lineStyle: { width: 1.5, color: theme.event.sleep },
-        emphasis: { disabled: true },
-      },
-      {
-        type: 'line',
-        name: 'HR',
-        xAxisIndex: 0,
-        yAxisIndex: 0,
-        data: hrData,
-        showSymbol: false,
-        connectNulls: false,
-        sampling: 'lttb',
-        lineStyle: { width: 1.5, color: c.hrLine },
-        emphasis: { disabled: true },
-      },
-      {
-        type: 'line',
-        name: 'HRV',
-        xAxisIndex: 1,
-        yAxisIndex: 1,
-        data: hrvData,
-        showSymbol: false,
-        connectNulls: false,
-        sampling: 'lttb',
-        lineStyle: { width: 1.5, color: c.hrvLine },
-        emphasis: { disabled: true },
-      },
+      lineSeries({ name: 'Sleep', xAxisIndex: 3, yAxisIndex: 3, data: hypnoData, color: theme.event.sleep, step: 'end' }),
+      lineSeries({ name: 'HR', xAxisIndex: 0, yAxisIndex: 0, data: hrData, color: c.hrLine }),
+      lineSeries({ name: 'HRV', xAxisIndex: 1, yAxisIndex: 1, data: hrvData, color: c.hrvLine }),
       {
         type: 'custom',
         name: 'Events',

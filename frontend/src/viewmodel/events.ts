@@ -12,6 +12,9 @@ export interface TimelineEvent {
   /** clamped circadian minutes within [0, 1440] (for drawing) */
   start: number
   end: number
+  /** raw ISO timestamps (unclamped) — used to window the zoom view */
+  startTs: string
+  endTs: string
   /** wall-clock HH:MM from the raw timestamps (for the popup) */
   startClock: string
   endClock: string
@@ -61,6 +64,8 @@ function makeEvent(
     label: style.label,
     start,
     end,
+    startTs,
+    endTs,
     startClock: clockOf(startTs),
     endClock: clockOf(endTs),
     glyph: style.glyph,
