@@ -5,7 +5,7 @@
 }
 
 .error {
-  color: #b00020;
+  color: var(--error);
 }
 
 /* Day header */
@@ -28,17 +28,23 @@
   height: 40px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
+  color: var(--text);
   cursor: pointer;
 }
 
 .day-nav button:hover:not(:disabled) {
-  background: #f4f3ec;
+  background: var(--panel-hover);
 }
 
 .day-nav button:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+/* Theme toggle reuses the nav-button look (it sits inside .day-nav). */
+.theme-toggle {
+  font-size: 18px;
 }
 
 /* Summary chips */
@@ -56,7 +62,7 @@
   padding: 6px 11px;
   border: 1px solid var(--border);
   border-radius: 7px;
-  background: #fafafa;
+  background: var(--chip-bg);
 }
 
 .chip-label {

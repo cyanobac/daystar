@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BundleResponse } from '../api/client'
-import { buildStressIntervals, STRESS_COLORS } from './stress'
+import { buildStressIntervals } from './stress'
 
 const DAY_START = '2026-02-26T04:00:00'
 
@@ -20,8 +20,8 @@ describe('buildStressIntervals', () => {
     ])
     const out = buildStressIntervals(b)
     expect(out).toEqual([
-      { start: 0, end: 60, zone: 'relaxed', color: STRESS_COLORS.relaxed },
-      { start: 60, end: 90, zone: 'engaged', color: STRESS_COLORS.engaged },
+      { start: 0, end: 60, zone: 'relaxed' },
+      { start: 60, end: 90, zone: 'engaged' },
     ])
   })
 
@@ -36,8 +36,8 @@ describe('buildStressIntervals', () => {
     // Median spacing is 30, so the run before the gap covers [0,90] (last band
     // extends one span past t=60) and the far sample is its own [240,270].
     expect(out).toEqual([
-      { start: 0, end: 90, zone: 'restored', color: STRESS_COLORS.restored },
-      { start: 240, end: 270, zone: 'restored', color: STRESS_COLORS.restored },
+      { start: 0, end: 90, zone: 'restored' },
+      { start: 240, end: 270, zone: 'restored' },
     ])
   })
 

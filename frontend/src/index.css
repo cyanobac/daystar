@@ -1,8 +1,15 @@
 :root {
-  --text: #1a1a1a;
-  --text-muted: #6b6375;
-  --bg: #ffffff;
-  --border: #e5e4e7;
+  /* Dark is the default theme; light is an override below. The JS layer sets
+     data-theme on <html> (see ThemeProvider + the no-flash script in index.html);
+     ECharts colors live in src/theme/theme.ts since CSS vars aren't visible to it. */
+  --text: #ededf0;
+  --text-muted: #9a98a4;
+  --bg: #161619;
+  --border: #2f2f35;
+  --panel: #222226;
+  --panel-hover: #2c2c32;
+  --chip-bg: #1e1e22;
+  --error: #ff6b6b;
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, Consolas, monospace;
@@ -10,9 +17,22 @@
   font: 16px/1.45 var(--sans);
   color: var(--text);
   background: var(--bg);
-  color-scheme: light;
+  color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme='light'] {
+  --text: #1a1a1a;
+  --text-muted: #6b6375;
+  --bg: #ffffff;
+  --border: #e5e4e7;
+  --panel: #ffffff;
+  --panel-hover: #f4f3ec;
+  --chip-bg: #fafafa;
+  --error: #b00020;
+
+  color-scheme: light;
 }
 
 body {

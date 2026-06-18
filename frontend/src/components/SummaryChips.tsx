@@ -1,6 +1,11 @@
 import type { Summary } from '../api/client'
 import { formatHoursMinutes, titleCase } from '../viewmodel/format'
-import { EVENT_COLORS, WORKOUT_CHIP_COLOR, tint } from '../theme/colors'
+import { useTheme } from '../theme/themeContext'
+
+/** A light wash of an accent over the current chip background (theme-adaptive). */
+function tint(color: string, pct = 14): string {
+  return `color-mix(in srgb, ${color} ${pct}%, var(--chip-bg))`
+}
 
 interface SummaryChipsProps {
   summary: Summary | undefined
@@ -31,22 +36,23 @@ function countWithMiles(count: number, miles: number): string {
  * count + total (time, or distance for workouts). "—" stands in while loading.
  */
 export function SummaryChips({ summary, isLoading }: SummaryChipsProps) {
+  const { theme } = useTheme()
   return (
     <div className="chips" aria-busy={isLoading}>
       <Chip
         label="Sleep"
         value={summary ? sleepValue(summary.sleep) : '—'}
-        accent={EVENT_COLORS.sleep}
+        accent={theme.event.sleep}
       />
       <Chip
         label="Meditation"
         value={summary ? countWithTime(summary.sessions.count, summary.sessions.total_minutes) : '—'}
-        accent={EVENT_COLORS.meditation}
+        accent={theme.event.meditation}
       />
       <Chip
         label="Workouts"
         value={summary ? countWithMiles(summary.workouts.count, summary.workouts.total_distance_mi) : '—'}
-        accent={WORKOUT_CHIP_COLOR}
+        accent={theme.event.run}
       />
       {/* Stress is the background shading, not an event bar -> neutral chip. */}
       <Chip label="Stress" value={titleCase(summary?.stress.dominant_zone)} />

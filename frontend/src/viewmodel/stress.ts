@@ -5,16 +5,11 @@ export interface StressInterval {
   start: number
   end: number
   zone: string
-  color: string
 }
 
-// Light-mode pastels (from report_2026-02-22.html). Unknown zones get no band.
-export const STRESS_COLORS: Record<string, string> = {
-  restored: '#cdcde7', // blue
-  relaxed: '#f0e8ff', // purple
-  engaged: '#e8f5e8', // green
-  stressed: '#fff8dc', // cornsilk
-}
+// The recognized zones; an unknown zone gets no band. Band fills are applied in
+// the chart from the active theme (theme.stress) — the view-model is theme-free.
+export const KNOWN_STRESS_ZONES = new Set(['restored', 'relaxed', 'engaged', 'stressed'])
 
 const DEFAULT_SPAN_MIN = 15
 
@@ -45,8 +40,7 @@ export function buildStressIntervals(bundle: BundleResponse): StressInterval[] {
   const intervals: StressInterval[] = []
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i]
-    const color = STRESS_COLORS[s.zone]
-    if (!color) continue
+    if (!KNOWN_STRESS_ZONES.has(s.zone)) continue
     const next = samples[i + 1]
     const rawEnd = next ? Math.min(next.t, s.t + span) : s.t + span
     const start = Math.max(0, s.t)
@@ -57,7 +51,7 @@ export function buildStressIntervals(bundle: BundleResponse): StressInterval[] {
     if (last && last.zone === s.zone && Math.abs(last.end - start) < 0.001) {
       last.end = end // merge contiguous same-zone bands
     } else {
-      intervals.push({ start, end, zone: s.zone, color })
+      intervals.push({ start, end, zone: s.zone })
     }
   }
   return intervals

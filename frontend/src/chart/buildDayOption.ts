@@ -5,16 +5,13 @@ import type {
   EChartsOption,
 } from 'echarts'
 import type { BundleResponse } from '../api/client'
+import type { Theme } from '../theme/theme'
 import { buildMergedHr, buildMergedHrv, type LineData } from '../viewmodel/series'
 import { buildTimelineEvents } from '../viewmodel/events'
 import { buildStressIntervals } from '../viewmodel/stress'
 import { CIRCADIAN_MINUTES, formatCircadianLabel } from '../viewmodel/circadian'
 import { titleCase } from '../viewmodel/format'
 
-const HR_COLOR = '#c0392b'
-const HRV_COLOR = '#2980b9'
-const RULER_COLOR = '#eee'
-const PANEL_BORDER_COLOR = '#ddd'
 const EVENT_BAR_HEIGHT = 16
 
 // Vertical layout (pixels). Lanes share the circadian X-axis; only the bottom
@@ -60,7 +57,8 @@ function nearestValue(data: LineData, x: number, maxDist = 10): number | null {
  * events lane of overlapping precedence-ordered bars, all on the shared
  * circadian X-axis with a linked crosshair and an events-aware tooltip.
  */
-export function buildDayOption(bundle: BundleResponse): EChartsOption {
+export function buildDayOption(bundle: BundleResponse, theme: Theme): EChartsOption {
+  const c = theme.chart
   const hrData = buildMergedHr(bundle)
   const hrvData = buildMergedHrv(bundle)
   const events = buildTimelineEvents(bundle)
@@ -75,13 +73,15 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
     max: CIRCADIAN_MINUTES,
     interval: 180, // 3-hour rulers
     axisTick: { show: false },
-    splitLine: { show: true, lineStyle: { color: RULER_COLOR } },
+    axisLine: { lineStyle: { color: c.panelBorder } },
+    axisLabel: { color: c.axisText },
+    splitLine: { show: true, lineStyle: { color: c.ruler } },
   }
   const hiddenValueAxis = (gridIndex: number, name: string) => ({
     type: 'value' as const,
     gridIndex,
     name,
-    nameTextStyle: { align: 'right' as const },
+    nameTextStyle: { align: 'right' as const, color: c.axisText },
     min: 0,
     max: 1,
     axisLabel: { show: false },
@@ -94,7 +94,7 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
   // bar color rides on itemStyle so api.style() picks it up in renderItem.
   const eventData = events.map((e) => ({
     value: [e.start, e.end, e.glyph ?? ''],
-    itemStyle: { color: e.color },
+    itemStyle: { color: theme.event[e.kind] },
   }))
 
   const renderEventBar = (
@@ -126,7 +126,7 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
           y: cs.y + cs.height / 2,
           textAlign: 'center',
           textVerticalAlign: 'middle',
-          fill: '#fff',
+          fill: c.glyphText,
           fontSize: 11,
           fontWeight: 'bold',
         },
@@ -138,7 +138,7 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
   // Stress bands: full-height pastel rects behind a lane, one per grid.
   const stressData = stress.map((s) => ({
     value: [s.start, s.end],
-    itemStyle: { color: s.color },
+    itemStyle: { color: theme.stress[s.zone] },
   }))
   const renderStressBand = (
     params: CustomSeriesRenderItemParams,
@@ -173,7 +173,7 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
       top: g.top,
       height: g.height,
       show: true, // thin border around each panel
-      borderColor: PANEL_BORDER_COLOR,
+      borderColor: c.panelBorder,
       borderWidth: 1,
     })),
     xAxis: [
@@ -186,8 +186,28 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
       },
     ],
     yAxis: [
-      { type: 'value', gridIndex: 0, name: 'HR', nameTextStyle: { align: 'right' }, min: hrMin, max: hrMax },
-      { type: 'value', gridIndex: 1, name: 'HRV', nameTextStyle: { align: 'right' }, min: hrvMin, max: hrvMax },
+      {
+        type: 'value',
+        gridIndex: 0,
+        name: 'HR',
+        nameTextStyle: { align: 'right', color: c.axisText },
+        axisLabel: { color: c.axisText },
+        axisLine: { lineStyle: { color: c.panelBorder } },
+        splitLine: { lineStyle: { color: c.ruler } },
+        min: hrMin,
+        max: hrMax,
+      },
+      {
+        type: 'value',
+        gridIndex: 1,
+        name: 'HRV',
+        nameTextStyle: { align: 'right', color: c.axisText },
+        axisLabel: { color: c.axisText },
+        axisLine: { lineStyle: { color: c.panelBorder } },
+        splitLine: { lineStyle: { color: c.ruler } },
+        min: hrvMin,
+        max: hrvMax,
+      },
       hiddenValueAxis(2, 'Events'),
     ],
     axisPointer: {
@@ -197,6 +217,9 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'line' },
+      backgroundColor: c.tooltipBg,
+      borderColor: c.tooltipBorder,
+      textStyle: { color: c.tooltipText },
       formatter: (params) => {
         const p = Array.isArray(params) ? params[0] : params
         const x = p.axisValue as number
@@ -225,7 +248,7 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
         showSymbol: false,
         connectNulls: false,
         sampling: 'lttb',
-        lineStyle: { width: 1.5, color: HR_COLOR },
+        lineStyle: { width: 1.5, color: c.hrLine },
         emphasis: { disabled: true },
       },
       {
@@ -237,7 +260,7 @@ export function buildDayOption(bundle: BundleResponse): EChartsOption {
         showSymbol: false,
         connectNulls: false,
         sampling: 'lttb',
-        lineStyle: { width: 1.5, color: HRV_COLOR },
+        lineStyle: { width: 1.5, color: c.hrvLine },
         emphasis: { disabled: true },
       },
       {

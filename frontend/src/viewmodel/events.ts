@@ -1,5 +1,4 @@
 import type { BundleResponse } from '../api/client'
-import { EVENT_COLORS } from '../theme/colors'
 import { CIRCADIAN_MINUTES, toCircadianMinutes } from './circadian'
 
 // Phase 1 event kinds. Precedence (z, higher draws on top) follows the spec:
@@ -15,24 +14,24 @@ export interface TimelineEvent {
   /** wall-clock HH:MM from the raw timestamps (for the popup) */
   startClock: string
   endClock: string
-  color: string
   glyph?: string
   z: number
 }
 
 interface KindStyle {
   label: string
-  color: string
   z: number
   glyph?: string
 }
 
-// Color-first; glyphs only where color alone is ambiguous (run vs walk).
+// Color is applied in the chart/components from the active theme (theme.event);
+// the view-model stays theme-agnostic. Glyphs only where color alone is
+// ambiguous (run vs walk).
 const KIND_STYLE: Record<EventKind, KindStyle> = {
-  sleep: { label: 'Sleep', color: EVENT_COLORS.sleep, z: 1 },
-  meditation: { label: 'Meditation', color: EVENT_COLORS.meditation, z: 2 },
-  run: { label: 'Run', color: EVENT_COLORS.run, glyph: 'R', z: 3 },
-  walk: { label: 'Walk', color: EVENT_COLORS.walk, glyph: 'W', z: 4 },
+  sleep: { label: 'Sleep', z: 1 },
+  meditation: { label: 'Meditation', z: 2 },
+  run: { label: 'Run', glyph: 'R', z: 3 },
+  walk: { label: 'Walk', glyph: 'W', z: 4 },
 }
 
 /** "2026-02-26T23:10:00" -> "23:10" (timestamps are naive local). */
@@ -60,7 +59,6 @@ function makeEvent(
     end,
     startClock: clockOf(startTs),
     endClock: clockOf(endTs),
-    color: style.color,
     glyph: style.glyph,
     z: style.z,
   }
