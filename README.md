@@ -3,7 +3,7 @@
 Daystar is a personal **health & fitness data aggregator**. It pulls sleep,
 meditation sessions, and daily metrics from the **Oura** cloud API; workouts and
 heart-rate data from **Apple Health** (exported as JSON); and 15-minute **stress
-zones** OCR'd from Oura app screenshots — then normalizes everything into a
+zones** extracted from Oura app screenshots — then normalizes everything into a
 MariaDB database keyed by a custom **circadian day** and serves it as a semantic
 per-day JSON "bundle" over an HTTP API.
 
@@ -56,7 +56,7 @@ API) and Apple every few days (manual export).
 1. **Assemble** (`daystar/assembler/`) — fetch from a source and write one
    normalized JSON file per day.
 2. **Import** (`daystar/importer/`) — read assembled JSON and upsert into MariaDB.
-   *Stress* is the exception: its OCR'd CSV **is** the assembled artifact, so it
+   *Stress* is the exception: its extracted CSV **is** the assembled artifact, so it
    imports directly (no assemble step).
 3. **Bundle** (`daystar/bundler/`) — read the DB and build one semantic JSON
    bundle per circadian day. This is the v1 contract (see
@@ -151,7 +151,7 @@ python -m daystar.assembler.apple 2026-02-14          # Apple, single day
 python -m daystar.importer.oura  --force 2026-02-14
 python -m daystar.importer.apple --force 2026-02-14
 
-# Stage 2 (stress) — import OCR'd stress CSVs (ad-hoc; idempotent upsert)
+# Stage 2 (stress) — import extracted stress CSVs (ad-hoc; idempotent upsert)
 #   reads backend/stresscharts/stress_zones_YYYY-MM-DD.csv
 python -m daystar.importer.stress 2026-02-19
 python -m daystar.importer.stress --summary 2026-02-07 2026-02-28

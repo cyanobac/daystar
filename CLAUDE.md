@@ -1,13 +1,14 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) when working with code
+in this repository.
 
 ## Overview
 
 Daystar is a personal health/fitness data aggregator. It pulls sleep, meditation
 sessions, and daily metrics from the **Oura** cloud API, workouts + heart-rate
 data from **Apple Health** (exported as JSON files), and 15-minute **stress zones**
-from OCR'd Oura app screenshots (CSV), then normalizes everything into a MariaDB
+extracted from Oura app screenshots (CSV), then normalizes everything into a MariaDB
 database keyed by a custom **circadian day**.
 
 All Python code lives in the **`daystar` package** under `backend/daystar/`
@@ -16,6 +17,14 @@ absolute from the package root (`from daystar.core... import ...`). A
 **React/Vite/TypeScript frontend** (the interactive day view) lives under
 `frontend/` and consumes the bundle API — see the **Frontend** section below and
 the standalone spec **`docs/frontend.md`**.
+
+Documentation is an essential aspect of Daystar. `docs/HANDOFF.md` should provide
+a new session with enough context to get started. It it also a record
+of accomplishments, decisions made, and 'gotchas' overcome during the current 
+session's implementation. After each milestone/stage, update this doc. At the 
+end of a session, archive `HANDOFF.md` into `docs/archive` leaving a fresh 
+`docs/HANDOFF.md` for the next session, and update `README.md` and `CLAUDE.md`
+with anything relevant added or changed.
 
 ## Pipeline architecture
 
@@ -46,7 +55,7 @@ directory. Run Oura daily (cheap API) and Apple every few days (manual export).
    - `apple.py` → `import_workouts`, `import_apple_metrics` (+ `daily_hr_samples`).
    - `--force` deletes existing rows before re-inserting.
    - `stress.py` is the **3rd source** and the exception to the runner/`--force`
-     model: it reads OCR'd `backend/stresscharts/stress_zones_YYYY-MM-DD.csv`
+     model: it reads `backend/stresscharts/stress_zones_YYYY-MM-DD.csv`
      directly (no assemble step — the CSV is the assembled artifact) and buckets
      each 15-min point to its own circadian day. Because a chart spans the 04:00
      boundary (one file feeds two circadian days, one day draws from two files),
@@ -108,9 +117,7 @@ consumes the bundle API through Vite's dev proxy (`/api/*` → `127.0.0.1:8000`)
 stays locked to the contract via TS types **codegen'd from `/openapi.json`** with
 `openapi-typescript` (`npm run gen:types` → `src/api/types.gen.ts`, committed). The
 **standalone UI spec is `docs/frontend.md`**; the original design plan is
-`docs/plans/frontend/phase1_spec.md`. UI work is tracked on its own **"Phase N UI"**
-track, separate from the backend phase numbers (the API/data-endpoints work was
-backend "Phase 8"); what's shipped is **Phase 1 + 2 UI** (see `docs/HANDOFF.md`).
+`docs/plans/frontend/phase1_spec.md`.
 
 The view is one ECharts instance: **four stacked grids on a shared circadian
 X-axis** — hypnogram, HR, HRV (line lanes) and an events lane of overlapping
@@ -193,7 +200,7 @@ python -m daystar.assembler.apple --dry-run --verbose 2026-02-10 2026-02-13
 python -m daystar.importer.oura --force 2026-02-14
 python -m daystar.importer.apple --force 2026-02-14
 
-# Stage 2 (3rd source): import OCR'd stress CSVs (ad-hoc; idempotent upsert)
+# Stage 2 (3rd source): import extracted stress CSVs (ad-hoc; idempotent upsert)
 python -m daystar.importer.stress 2026-02-19            # one chart file
 python -m daystar.importer.stress --summary 2026-02-07 2026-02-28
 
@@ -272,15 +279,11 @@ oracle for `BundleResponse`.
   There is no versioned migration tool.
 - **Per-source metrics tables**: daily metrics live in `oura_metrics` and
   `apple_metrics` (split by source), plus `derived_metrics` for the cross-source
-  second-pass stats (z/mean7/std7), which is created but not yet populated. These
-  replaced the old monolithic `daily_metrics` table. `daily_hr_samples` holds raw
-  Apple HR samples.
+  second-pass stats (z/mean7/std7), which is created but not yet populated.
 - **Stress samples**: `stress_samples` (raw timestamped 15-min zone points,
   modeled on `daily_hr_samples`, `UNIQUE(sample_ts)`) is the single source of
-  truth for stress. The Nightstar `daily_stress` / `daily_stress_bins` /
-  `daily_stress_summary` trio was redundant + renderer-coupled and has been
-  dropped; the 96-bin grid and per-day rollup are now **derived** (`summary.stress`
-  in the bundler), never stored.
+  truth for stress. The 96-bin grid and per-day rollup are now **derived** 
+  (`summary.stress` in the bundler), never stored.
 - **Bundles are DB-derived artifacts**: `backend/bundles/` holds per-day
   cross-source JSON payloads built from the imported tables. Keep this contract
   semantic and timestamp-based; do not reintroduce pre-rendered TUI/chart shapes.
