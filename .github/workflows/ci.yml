@@ -17,6 +17,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # The mariadb Python package builds from source against MariaDB
+      # Connector/C (mariadb_config), which isn't preinstalled on the runner.
+      - run: sudo apt-get update && sudo apt-get install -y libmariadb-dev
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: ruff format --check .
@@ -32,8 +35,61 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # The mariadb Python package builds from source against MariaDB
+      # Connector/C (mariadb_config), which isn't preinstalled on the runner.
+      - run: sudo apt-get update && sudo apt-get install -y libmariadb-dev
       - run: pip install -e ".[dev]"
       - run: pytest
+
+  frontend:
+    name: frontend (lint/test/build + type drift)
+    runs-on: ubuntu-latest
+    # Dummy env so importing daystar.config.settings can't fail at import time.
+    # dump_openapi never opens a DB connection (the pool stays lazy).
+    env:
+      MARIADB_USER: daystar_user
+      MARIADB_PASSWORD: daystar_pass
+      MARIADB_DATABASE: daystar_test
+      MARIADB_PORT: "3307"
+      LOCAL_TZ: America/Phoenix
+      OURA_TOKEN: dummy
+      DEBUG: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The mariadb Python package (a daystar dependency) builds against
+      # MariaDB Connector/C; dump_openapi imports the app but never opens the DB.
+      - run: sudo apt-get update && sudo apt-get install -y libmariadb-dev
+      - name: Install backend (for the OpenAPI schema)
+        working-directory: backend
+        run: pip install -e ".[dev]"
+      - name: Dump OpenAPI schema
+        working-directory: backend
+        run: python -m daystar.tools.dump_openapi > /tmp/openapi.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend
+        working-directory: frontend
+        run: npm ci
+      - name: Regenerate API types and fail on drift
+        working-directory: frontend
+        run: |
+          npx openapi-typescript /tmp/openapi.json -o src/api/types.gen.ts
+          git diff --exit-code src/api/types.gen.ts
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
+      - name: Test
+        working-directory: frontend
+        run: npm run test
+      - name: Build
+        working-directory: frontend
+        run: npm run build
 
   db:
     name: db integration
@@ -67,6 +123,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # The mariadb Python package builds from source against MariaDB
+      # Connector/C (mariadb_config), which isn't preinstalled on the runner.
+      - run: sudo apt-get update && sudo apt-get install -y libmariadb-dev
       - run: pip install -e ".[dev]"
       # Provision the schema and exercise the applier itself.
       - run: python -m daystar.tools.apply_schema

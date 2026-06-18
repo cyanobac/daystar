@@ -1,10 +1,14 @@
 import { useEffect, useMemo } from 'react'
-import ReactECharts from 'echarts-for-react'
+// Use the ESM build (real `export default`); the CJS `lib/core` gets wrapped by
+// Vite's dep optimizer so its default becomes the module object, not the class.
+import ReactEChartsCore from 'echarts-for-react/esm/core'
+import echarts from './echarts'
 import type { BundleResponse } from '../api/client'
 import type { ViewWindow } from '../state/viewWindow'
+import { useElementHeight } from '../hooks/useElementSize'
 import { useTheme } from '../theme/themeContext'
 import { buildTimelineEvents, type TimelineEvent } from '../viewmodel/events'
-import { buildDayOption, CHART_HEIGHT, ZOOM_CHART_HEIGHT } from './buildDayOption'
+import { buildDayOption, CHART_HEIGHT } from './buildDayOption'
 import { buildZoomOption } from './buildZoomOption'
 
 interface DayTimelineProps {
@@ -26,6 +30,10 @@ export function DayTimeline({
   onExit,
 }: DayTimelineProps) {
   const { theme } = useTheme()
+  // The chart fills its flex container; measure it and scale the lanes to fit.
+  // Fall back to the baseline height until the first measure lands.
+  const { ref: fillRef, height: measured } = useElementHeight<HTMLDivElement>()
+  const chartHeight = measured || CHART_HEIGHT
   const events = useMemo(
     () => buildTimelineEvents(bundle, viewWindow.anchor, viewWindow.minutes),
     [bundle, viewWindow],
@@ -44,9 +52,9 @@ export function DayTimeline({
   const option = useMemo(
     () =>
       selected
-        ? buildZoomOption(bundle, selected, theme, viewWindow.anchor)
-        : buildDayOption(bundle, theme, events, viewWindow),
-    [bundle, selected, theme, events, viewWindow],
+        ? buildZoomOption(bundle, selected, theme, viewWindow.anchor, chartHeight)
+        : buildDayOption(bundle, theme, events, viewWindow, chartHeight),
+    [bundle, selected, theme, events, viewWindow, chartHeight],
   )
 
   const onEvents = useMemo(
@@ -62,7 +70,7 @@ export function DayTimeline({
   )
 
   return (
-    <div>
+    <div className="day-timeline">
       {selected && (
         <div className="zoom-bar">
           <button onClick={onExit} aria-label="Back to day view">
@@ -74,6 +82,8 @@ export function DayTimeline({
         </div>
       )}
       <div
+        ref={fillRef}
+        className="chart-card"
         style={{
           marginTop: selected ? 8 : 20,
           padding: '8px 12px',
@@ -82,11 +92,14 @@ export function DayTimeline({
           boxSizing: 'border-box',
         }}
       >
-        <ReactECharts
+        <ReactEChartsCore
+          echarts={echarts}
           option={option}
           notMerge
           onEvents={onEvents}
-          style={{ height: selected ? ZOOM_CHART_HEIGHT : CHART_HEIGHT, width: '100%' }}
+          // Explicit px (not '100%', which won't resolve against the flex card):
+          // canvas height == the lane-scaling target, so all four lanes fit.
+          style={{ height: chartHeight, width: '100%' }}
         />
       </div>
     </div>

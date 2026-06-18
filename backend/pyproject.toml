@@ -32,6 +32,7 @@ daystar-import-apple = "daystar.importer.apple:main"
 daystar-import-stress = "daystar.importer.stress:main"
 daystar-build-bundle = "daystar.bundler.build:main"
 daystar-apply-schema = "daystar.tools.apply_schema:main"
+daystar-dump-openapi = "daystar.tools.dump_openapi:main"
 daystar-api = "daystar.api.__main__:main"
 
 [tool.setuptools.packages.find]

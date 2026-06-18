@@ -30,13 +30,14 @@ export function buildZoomOption(
   event: TimelineEvent,
   theme: Theme,
   anchor: Date,
+  height: number = ZOOM_CHART_HEIGHT,
 ): EChartsOption {
   const c = theme.chart
   const winStart = toCircadianMinutes(event.startTs, anchor)
   const winEnd = toCircadianMinutes(event.endTs, anchor)
 
   const lanes = lanesForKind(event.kind)
-  const grids = computeLaneGrids(lanes.length, ZOOM_CHART_HEIGHT)
+  const grids = computeLaneGrids(lanes.length, height)
 
   // Per-lane data, kept for the shared tooltip lookup.
   const laneData: { id: LaneId; data: LineData }[] = lanes.map((id) => ({
