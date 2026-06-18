@@ -13,8 +13,9 @@ database keyed by a custom **circadian day**.
 All Python code lives in the **`daystar` package** under `backend/daystar/`
 (Python 3.12), installed editable via `backend/pyproject.toml`. All imports are
 absolute from the package root (`from daystar.core... import ...`). A
-**React/Vite/TypeScript frontend** (the "Phase 1 UI") lives under `frontend/` and
-consumes the bundle API — see the **Frontend** section below.
+**React/Vite/TypeScript frontend** (the interactive day view) lives under
+`frontend/` and consumes the bundle API — see the **Frontend** section below and
+the standalone spec **`docs/frontend.md`**.
 
 ## Pipeline architecture
 
@@ -99,36 +100,50 @@ bundler builds a day on one connection (`build_bundle(day, *, session=None)`
 opens its own or uses an injected one); query functions take the session as their
 first argument.
 
-## Frontend (Phase 1 UI)
+## Frontend (the day-view UI)
 
 A single-user web **day view** under `frontend/` (React + Vite + TypeScript +
 **Apache ECharts**, **TanStack Query** for data, **Vitest** for unit tests). It
 consumes the bundle API through Vite's dev proxy (`/api/*` → `127.0.0.1:8000`) and
 stays locked to the contract via TS types **codegen'd from `/openapi.json`** with
 `openapi-typescript` (`npm run gen:types` → `src/api/types.gen.ts`, committed). The
-design + milestones live in **`docs/plans/frontend/phase1_spec.md`**.
+**standalone UI spec is `docs/frontend.md`**; the original design plan is
+`docs/plans/frontend/phase1_spec.md`. UI work is tracked on its own **"Phase N UI"**
+track, separate from the backend phase numbers (the API/data-endpoints work was
+backend "Phase 8"); what's shipped is **Phase 1 + 2 UI** (see `docs/HANDOFF.md`).
 
-UI work is tracked on its own **"Phase N UI"** track, **separate** from the backend
-phase numbers (the API skeleton + data-endpoints work was backend "Phase 8"). What
-shipped here is **Phase 1 UI**; **Phase 2 UI** is next (see `docs/HANDOFF.md`).
+The view is one ECharts instance: **four stacked grids on a shared circadian
+X-axis** — hypnogram, HR, HRV (line lanes) and an events lane of overlapping
+precedence-ordered bars — with full-height stress shading and a linked crosshair.
+**Dark mode is the default** (toggle in the header); **hovering** an event shows
+its detail; **clicking** an event **zooms** into its time window (only the lanes
+relevant to its kind, day chrome hidden). See `docs/frontend.md` for the full
+behavior.
 
 Structure (`frontend/src/`):
 - `api/` — `client.ts` (fetch + contract type re-exports), `queries.ts` (TanStack
   hooks: `useDays`, `useBundle`, neighbor prefetch), `types.gen.ts` (generated).
-- `viewmodel/` — pure **bundle → chart** transforms (the tested core):
-  `circadian.ts` (offset-from-04:00 minutes + axis labels; ECharts never sees
-  timestamps), `series.ts` (`buildMergedHr`/`buildMergedHrv` — Option C
-  highest-resolution-wins merge), `events.ts`, `stress.ts`, `format.ts`.
-- `chart/` — `buildDayOption.ts` (one ECharts `option`: 3 stacked grids — HR, HRV,
-  Events — on a shared circadian X-axis, linked crosshair + unified tooltip, custom
-  event bars, full-height stress shading) and `DayTimeline.tsx`.
-- `components/` (`DayHeader`, `SummaryChips`), `hooks/` (`useDayNavigation`,
-  `useKeyboardNav`), `theme/colors.ts` (event-bar colors shared by bars + chips).
+- `viewmodel/` — pure **bundle → chart** transforms (the tested core), each with a
+  `*.test.ts`: `circadian.ts` (offset-from-04:00 minutes + axis labels; ECharts
+  never sees timestamps), `series.ts` (`expandSeries`; `buildMergedHr`/
+  `buildMergedHrv` — Option C highest-resolution-wins merge), `hypnogram.ts`
+  (stepped sleep stages), `events.ts` (precedence-ordered `TimelineEvent`s with raw
+  ts + detail), `eventDetails.ts` (per-kind `{title, rows}`, durations HH:MM),
+  `stress.ts`, `format.ts`. **Theme-agnostic** — returns `kind`/`zone`/stage ids,
+  not colors.
+- `chart/` — `buildDayOption.ts` (the day option), `buildZoomOption.ts` (the zoom
+  option), `zoomLayout.ts` (pure, tested: `lanesForKind` + `computeLaneGrids`),
+  `chartShared.ts` (axis/series factories + `axisRange`/`nearestValue`/
+  `windowMinMax` shared by both builders), `DayTimeline.tsx`.
+- `components/` (`DayHeader` incl. theme toggle, `SummaryChips`), `hooks/`
+  (`useDayNavigation`, `useKeyboardNav`), `theme/` (`theme.ts` light/dark palettes,
+  `ThemeProvider.tsx` + `themeContext.ts`).
 
-Conventions: light-mode only (dark deferred); event-bar colors live in
-`theme/colors.ts` so bars and chips can't drift; the view-model is the unit-tested
-layer (`*.test.ts` beside each module) while the chart/React layer is verified by
-build + lint + eyeballing. Run from `frontend/`.
+Conventions: **ECharts can't read CSS variables**, so color is a single TS source
+of truth in `theme/theme.ts` (handed to the chart) mirrored by a `data-theme` CSS
+token set (`index.css`); keep the two in sync. The view-model is the unit-tested
+layer while the chart/React layer is verified by build + lint + eyeballing. Run
+from `frontend/`.
 
 ## The circadian day (central design concept)
 

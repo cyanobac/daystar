@@ -12,9 +12,11 @@ per-day JSON "bundle" over an HTTP API.
 - **FastAPI service** that builds and serves per-day bundles on demand.
 - **MariaDB** storage; the per-circadian-day JSON bundle is the stable contract
   that feeds the frontend.
-- **React/Vite/TypeScript + ECharts day view** (`frontend/`) — the "Phase 1 UI":
-  navigate days and see HR, HRV, an events lane, and stress shading on a shared
-  circadian timeline.
+- **React/Vite/TypeScript + ECharts day view** (`frontend/`) — an interactive
+  timeline: navigate days and see a hypnogram, HR, HRV, an events lane, and stress
+  shading on a shared circadian axis; **dark mode by default**, **hover** an event
+  for its details, and **click** to **zoom** into a single event. See
+  [`docs/frontend.md`](docs/frontend.md).
 
 Backend code lives in the **`daystar` package** under `backend/` (Python 3.12);
 the web UI lives in `frontend/`.
@@ -80,7 +82,7 @@ daystar/
 │   │   └── config.py         # settings loaded from .env
 │   ├── tests/                # pytest suite, mirrors the package layout
 │   └── pyproject.toml        # deps, console scripts, ruff + pytest config
-├── frontend/                 # React/Vite/TS + ECharts day-view UI (Phase 1 UI)
+├── frontend/                 # React/Vite/TS + ECharts day-view UI (see docs/frontend.md)
 │   └── src/                  # api/ viewmodel/ chart/ components/ hooks/ theme/
 ├── database/schema.sql       # the single source of truth for the DB schema
 ├── docs/                     # ADRs, API notes, the bundle contract, handoff
@@ -198,9 +200,10 @@ curl -s localhost:8000/days/2026-02-27/bundle
 
 ## Running the frontend
 
-The web day view lives in `frontend/` (React + Vite + TypeScript + ECharts). It
-talks to the API through Vite's dev proxy (`/api/*` → `127.0.0.1:8000`), so start
-the backend first, then:
+The web day view lives in `frontend/` (React + Vite + TypeScript + ECharts) — an
+interactive timeline with a hypnogram/HR/HRV/events lanes, dark mode by default,
+per-event hover detail, and click-to-zoom. It talks to the API through Vite's dev
+proxy (`/api/*` → `127.0.0.1:8000`), so start the backend first, then:
 
 ```bash
 cd frontend
@@ -218,9 +221,9 @@ npm run lint         # eslint
 npm run test         # vitest unit tests (view-model transforms)
 ```
 
-The Phase 1 UI design and milestones are in
-[`docs/plans/frontend/phase1_spec.md`](docs/plans/frontend/phase1_spec.md). Point
-the dev proxy elsewhere with `VITE_API_TARGET` if the API isn't on `:8000`.
+The frontend is documented in [`docs/frontend.md`](docs/frontend.md) (the original
+design plan is [`docs/plans/frontend/phase1_spec.md`](docs/plans/frontend/phase1_spec.md)).
+Point the dev proxy elsewhere with `VITE_API_TARGET` if the API isn't on `:8000`.
 
 ## Testing
 
@@ -309,6 +312,8 @@ All settings come from `.env` at the repo root (loaded once by
   shape and conventions (the API/frontend contract).
 - **[`docs/db-layer.md`](docs/db-layer.md)** — the pooled, session-scoped DB layer.
 - **[`docs/api.md`](docs/api.md)** — API structure, endpoints, and conventions.
+- **[`docs/frontend.md`](docs/frontend.md)** — the day-view UI: layers, theming,
+  and interactions (hover detail, click-to-zoom).
 - **API notes** — [Oura](docs/api-notes/oura.md) (sleep-day rule, naps, exclusive
   `end_date`) and [Apple Health](docs/api-notes/apple-health.md).
 - **[`docs/HANDOFF.md`](docs/HANDOFF.md)** — current status and what's next.
