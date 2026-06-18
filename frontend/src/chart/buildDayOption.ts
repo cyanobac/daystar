@@ -9,19 +9,22 @@ import type { Theme } from '../theme/theme'
 import { buildMergedHr, buildMergedHrv, type LineData } from '../viewmodel/series'
 import { buildTimelineEvents } from '../viewmodel/events'
 import { buildStressIntervals } from '../viewmodel/stress'
+import { buildHypnogram, STAGE_LABELS } from '../viewmodel/hypnogram'
 import { CIRCADIAN_MINUTES, formatCircadianLabel } from '../viewmodel/circadian'
 import { titleCase } from '../viewmodel/format'
 
 const EVENT_BAR_HEIGHT = 16
 
 // Vertical layout (pixels). Lanes share the circadian X-axis; only the bottom
-// (events) lane shows time labels. Stress shading is added in M5.
+// (events) lane shows time labels. The hypnogram sits above HR at half its
+// height (grid index 3 — appended so the existing HR/HRV/events indices hold).
 const LAYOUT = {
   left: 56,
   right: 24,
-  hr: { top: 28, height: 130 }, // ends 158
-  hrv: { top: 200, height: 110 }, // 42px gap above; ends 310
-  events: { top: 350, height: 38 }, // 40px gap above
+  hypno: { top: 28, height: 65 }, // half HR height; ends 93
+  hr: { top: 133, height: 130 }, // 40px gap above; ends 263
+  hrv: { top: 305, height: 110 }, // 42px gap above; ends 415
+  events: { top: 455, height: 38 }, // 40px gap above
 }
 /** Total chart height the grids need, incl. bottom label gutter. */
 export const CHART_HEIGHT = LAYOUT.events.top + LAYOUT.events.height + 38
@@ -61,6 +64,7 @@ export function buildDayOption(bundle: BundleResponse, theme: Theme): EChartsOpt
   const c = theme.chart
   const hrData = buildMergedHr(bundle)
   const hrvData = buildMergedHrv(bundle)
+  const hypnoData = buildHypnogram(bundle)
   const events = buildTimelineEvents(bundle)
   const stress = buildStressIntervals(bundle)
   const phys = bundle.summary.physiology
@@ -167,7 +171,7 @@ export function buildDayOption(bundle: BundleResponse, theme: Theme): EChartsOpt
 
   return {
     animation: false,
-    grid: [LAYOUT.hr, LAYOUT.hrv, LAYOUT.events].map((g) => ({
+    grid: [LAYOUT.hr, LAYOUT.hrv, LAYOUT.events, LAYOUT.hypno].map((g) => ({
       left: LAYOUT.left,
       right: LAYOUT.right,
       top: g.top,
@@ -182,8 +186,9 @@ export function buildDayOption(bundle: BundleResponse, theme: Theme): EChartsOpt
       {
         ...sharedXAxis,
         gridIndex: 2,
-        axisLabel: { formatter: (v: number) => formatCircadianLabel(v) },
+        axisLabel: { color: c.axisText, formatter: (v: number) => formatCircadianLabel(v) },
       },
+      { ...sharedXAxis, gridIndex: 3, axisLabel: { show: false } },
     ],
     yAxis: [
       {
@@ -209,6 +214,20 @@ export function buildDayOption(bundle: BundleResponse, theme: Theme): EChartsOpt
         max: hrvMax,
       },
       hiddenValueAxis(2, 'Events'),
+      {
+        type: 'value',
+        gridIndex: 3,
+        name: 'Sleep',
+        nameTextStyle: { align: 'right', color: c.axisText },
+        // Stage code is the y position (4=awake on top … 1=deep at bottom); 0/5
+        // are padding rows with no label so the line never rides the border.
+        axisLabel: { color: c.axisText, formatter: (v: number) => STAGE_LABELS[v] ?? '' },
+        axisLine: { lineStyle: { color: c.panelBorder } },
+        splitLine: { lineStyle: { color: c.ruler } },
+        min: 0,
+        max: 5,
+        interval: 1,
+      },
     ],
     axisPointer: {
       link: [{ xAxisIndex: 'all' }],
@@ -227,6 +246,8 @@ export function buildDayOption(bundle: BundleResponse, theme: Theme): EChartsOpt
         const hrv = nearestValue(hrvData, x)
         const fmt = (v: number | null, unit: string) => (v == null ? '—' : `${Math.round(v)} ${unit}`)
         const lines = [formatCircadianLabel(x), `HR: ${fmt(hr, 'bpm')}`, `HRV: ${fmt(hrv, 'ms')}`]
+        const stage = nearestValue(hypnoData, x, 5)
+        if (stage != null) lines.push(`Sleep: ${STAGE_LABELS[stage] ?? '—'}`)
         const zone = stress.find((s) => x >= s.start && x <= s.end)?.zone
         if (zone) lines.push(`Stress: ${titleCase(zone)}`)
         for (const e of events) {
@@ -236,9 +257,22 @@ export function buildDayOption(bundle: BundleResponse, theme: Theme): EChartsOpt
       },
     },
     series: [
-      // Background stress shading behind the HR and HRV lanes (drawn first).
+      // Background stress shading behind the data lanes (drawn first).
       stressSeries(0, 0),
       stressSeries(1, 1),
+      stressSeries(3, 3),
+      {
+        type: 'line',
+        name: 'Sleep',
+        xAxisIndex: 3,
+        yAxisIndex: 3,
+        data: hypnoData,
+        step: 'end', // each stage holds until the next epoch
+        showSymbol: false,
+        connectNulls: false,
+        lineStyle: { width: 1.5, color: theme.event.sleep },
+        emphasis: { disabled: true },
+      },
       {
         type: 'line',
         name: 'HR',
