@@ -17,6 +17,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # The mariadb Python package builds from source against MariaDB
+      # Connector/C (mariadb_config), which isn't preinstalled on the runner.
+      - run: sudo apt-get update && sudo apt-get install -y libmariadb-dev
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: ruff format --check .
@@ -32,6 +35,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # The mariadb Python package builds from source against MariaDB
+      # Connector/C (mariadb_config), which isn't preinstalled on the runner.
+      - run: sudo apt-get update && sudo apt-get install -y libmariadb-dev
       - run: pip install -e ".[dev]"
       - run: pytest
 
@@ -53,6 +59,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # The mariadb Python package (a daystar dependency) builds against
+      # MariaDB Connector/C; dump_openapi imports the app but never opens the DB.
+      - run: sudo apt-get update && sudo apt-get install -y libmariadb-dev
       - name: Install backend (for the OpenAPI schema)
         working-directory: backend
         run: pip install -e ".[dev]"
@@ -114,6 +123,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # The mariadb Python package builds from source against MariaDB
+      # Connector/C (mariadb_config), which isn't preinstalled on the runner.
+      - run: sudo apt-get update && sudo apt-get install -y libmariadb-dev
       - run: pip install -e ".[dev]"
       # Provision the schema and exercise the applier itself.
       - run: python -m daystar.tools.apply_schema
