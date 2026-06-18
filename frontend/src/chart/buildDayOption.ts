@@ -48,6 +48,12 @@ const LAYOUT = {
 export const CHART_HEIGHT = LAYOUT.events.top + LAYOUT.events.height + 38
 
 /**
+ * Zoom view is taller: it hides the day header + summary chips, so the chart
+ * reclaims that vertical space (~the header+chips height) to fill the page.
+ */
+export const ZOOM_CHART_HEIGHT = CHART_HEIGHT + 70
+
+/**
  * Build the ECharts option for the day view: HR + HRV line lanes, a hypnogram
  * lane, and an events lane of overlapping precedence-ordered bars, all on the
  * shared circadian X-axis with a linked crosshair. `events` is passed in so the

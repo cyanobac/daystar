@@ -1,34 +1,33 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import ReactECharts from 'echarts-for-react'
 import type { BundleResponse } from '../api/client'
 import { useTheme } from '../theme/themeContext'
 import { buildTimelineEvents, type TimelineEvent } from '../viewmodel/events'
-import { buildDayOption, CHART_HEIGHT } from './buildDayOption'
+import { buildDayOption, CHART_HEIGHT, ZOOM_CHART_HEIGHT } from './buildDayOption'
 import { buildZoomOption } from './buildZoomOption'
 
+interface DayTimelineProps {
+  bundle: BundleResponse
+  /** the zoomed-into event, or null for the full day view (owned by App) */
+  selected: TimelineEvent | null
+  onSelect: (event: TimelineEvent | null) => void
+  onExit: () => void
+}
+
 /** The day timeline chart, with click-to-zoom into a single event. */
-export function DayTimeline({ bundle }: { bundle: BundleResponse }) {
+export function DayTimeline({ bundle, selected, onSelect, onExit }: DayTimelineProps) {
   const { theme } = useTheme()
   const events = useMemo(() => buildTimelineEvents(bundle), [bundle])
-  const [selected, setSelected] = useState<TimelineEvent | null>(null)
-
-  // Changing the day exits zoom (reset state during render, per React docs,
-  // rather than in an effect).
-  const [prevBundle, setPrevBundle] = useState(bundle)
-  if (prevBundle !== bundle) {
-    setPrevBundle(bundle)
-    setSelected(null)
-  }
 
   // Esc exits zoom while zoomed.
   useEffect(() => {
     if (!selected) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSelected(null)
+      if (e.key === 'Escape') onExit()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selected])
+  }, [selected, onExit])
 
   const option = useMemo(
     () => (selected ? buildZoomOption(bundle, selected, theme) : buildDayOption(bundle, theme, events)),
@@ -40,18 +39,18 @@ export function DayTimeline({ bundle }: { bundle: BundleResponse }) {
       click: (params: { seriesName?: string; dataIndex?: number }) => {
         if (selected) return // clicks are inert while zoomed
         if (params.seriesName === 'Events' && params.dataIndex != null) {
-          setSelected(events[params.dataIndex] ?? null)
+          onSelect(events[params.dataIndex] ?? null)
         }
       },
     }),
-    [selected, events],
+    [selected, onSelect, events],
   )
 
   return (
     <div>
       {selected && (
         <div className="zoom-bar">
-          <button onClick={() => setSelected(null)} aria-label="Back to day view">
+          <button onClick={onExit} aria-label="Back to day view">
             ← Back
           </button>
           <span className="zoom-title">
@@ -72,7 +71,7 @@ export function DayTimeline({ bundle }: { bundle: BundleResponse }) {
           option={option}
           notMerge
           onEvents={onEvents}
-          style={{ height: CHART_HEIGHT, width: '100%' }}
+          style={{ height: selected ? ZOOM_CHART_HEIGHT : CHART_HEIGHT, width: '100%' }}
         />
       </div>
     </div>

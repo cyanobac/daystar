@@ -5,7 +5,7 @@ import type { TimelineEvent } from '../viewmodel/events'
 import { buildMergedHr, buildMergedHrv, type LineData } from '../viewmodel/series'
 import { buildHypnogram, STAGE_LABELS } from '../viewmodel/hypnogram'
 import { toCircadianMinutes, formatCircadianLabel } from '../viewmodel/circadian'
-import { CHART_HEIGHT } from './buildDayOption'
+import { ZOOM_CHART_HEIGHT } from './buildDayOption'
 import {
   axisRange,
   lineSeries,
@@ -36,7 +36,7 @@ export function buildZoomOption(
   const winEnd = toCircadianMinutes(event.endTs, dayStart)
 
   const lanes = lanesForKind(event.kind)
-  const grids = computeLaneGrids(lanes.length, CHART_HEIGHT)
+  const grids = computeLaneGrids(lanes.length, ZOOM_CHART_HEIGHT)
 
   // Per-lane data, kept for the shared tooltip lookup.
   const laneData: { id: LaneId; data: LineData }[] = lanes.map((id) => ({
