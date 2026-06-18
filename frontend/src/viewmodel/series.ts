@@ -99,8 +99,8 @@ function withGapBreaks(points: HrPoint[]): LineData {
  * lower-priority point is dropped if any higher-priority track covers its time).
  * Returns a single line-series data array with gap breaks.
  */
-export function buildMergedHr(bundle: BundleResponse): LineData {
-  const dayStart = new Date(bundle.day_start)
+export function buildMergedHr(bundle: BundleResponse, anchor: Date): LineData {
+  const dayStart = anchor
   const tracks: SourceTrack[] = []
 
   const eventSeries: (Series | null)[] = [
@@ -133,8 +133,8 @@ export function buildMergedHr(bundle: BundleResponse): LineData {
  * Compose the full-day HRV lane. HRV exists only on Oura sleeps/sessions (no
  * Apple background), merged with the same precedence as HR.
  */
-export function buildMergedHrv(bundle: BundleResponse): LineData {
-  const dayStart = new Date(bundle.day_start)
+export function buildMergedHrv(bundle: BundleResponse, anchor: Date): LineData {
+  const dayStart = anchor
   const tracks: SourceTrack[] = []
   const hrvSeries: (Series | null)[] = [
     ...bundle.sleep.all.map((s) => s.series.hrv),

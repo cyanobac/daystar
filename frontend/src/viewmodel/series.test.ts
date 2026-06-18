@@ -55,7 +55,7 @@ describe('buildMergedHr precedence', () => {
         { timestamp: '2026-02-26T10:00:00', bpm: 80 }, // t=360, outside -> kept
       ],
     })
-    const data = buildMergedHr(b)
+    const data = buildMergedHr(b, dayStart)
     const values = data.filter(([, v]) => v != null).map(([t, v]) => `${t}:${v}`)
     expect(values).toContain('65:61') // sleep won at t=65
     expect(values).toContain('360:80') // background kept where uncovered
@@ -67,7 +67,7 @@ describe('buildMergedHr precedence', () => {
       sleeps: [series('2026-02-26T05:00:00', 300, [60, 61, 62], 'oura_sleep')], // t 60,65,70
       sessions: [series('2026-02-26T05:05:00', 60, [70], 'oura_session')], // t=65, priority 3
     })
-    const data = buildMergedHr(b)
+    const data = buildMergedHr(b, dayStart)
     const atT65 = data.filter(([t, v]) => t === 65 && v != null).map(([, v]) => v)
     expect(atT65).toEqual([70]) // session value, not the sleep's 61
   })
@@ -80,7 +80,7 @@ describe('buildMergedHr precedence', () => {
       workouts: [],
       timeseries: { daily_hr_samples: [] },
     } as unknown as BundleResponse
-    const data = buildMergedHrv(b)
+    const data = buildMergedHrv(b, dayStart)
     const atT65 = data.filter(([t, v]) => t === 65 && v != null).map(([, v]) => v)
     expect(atT65).toEqual([55]) // session HRV won over the sleep's 41
   })
@@ -92,7 +92,7 @@ describe('buildMergedHr precedence', () => {
         { timestamp: '2026-02-26T09:00:00', bpm: 75 }, // t=300, big gap
       ],
     })
-    const data = buildMergedHr(b)
+    const data = buildMergedHr(b, dayStart)
     expect(data.some(([, v]) => v == null)).toBe(true)
   })
 })

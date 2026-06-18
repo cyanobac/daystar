@@ -29,11 +29,11 @@ export function buildZoomOption(
   bundle: BundleResponse,
   event: TimelineEvent,
   theme: Theme,
+  anchor: Date,
 ): EChartsOption {
   const c = theme.chart
-  const dayStart = new Date(bundle.day_start)
-  const winStart = toCircadianMinutes(event.startTs, dayStart)
-  const winEnd = toCircadianMinutes(event.endTs, dayStart)
+  const winStart = toCircadianMinutes(event.startTs, anchor)
+  const winEnd = toCircadianMinutes(event.endTs, anchor)
 
   const lanes = lanesForKind(event.kind)
   const grids = computeLaneGrids(lanes.length, ZOOM_CHART_HEIGHT)
@@ -42,7 +42,11 @@ export function buildZoomOption(
   const laneData: { id: LaneId; data: LineData }[] = lanes.map((id) => ({
     id,
     data:
-      id === 'hr' ? buildMergedHr(bundle) : id === 'hrv' ? buildMergedHrv(bundle) : buildHypnogram(bundle),
+      id === 'hr'
+        ? buildMergedHr(bundle, anchor)
+        : id === 'hrv'
+          ? buildMergedHrv(bundle, anchor)
+          : buildHypnogram(bundle, anchor),
   }))
 
   const grid = grids.map((g) => ({

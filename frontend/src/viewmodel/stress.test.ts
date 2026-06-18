@@ -3,6 +3,8 @@ import type { BundleResponse } from '../api/client'
 import { buildStressIntervals } from './stress'
 
 const DAY_START = '2026-02-26T04:00:00'
+const anchor = new Date(DAY_START)
+const WINDOW = 1440
 
 function bundle(samples: { timestamp: string; zone: string }[]): BundleResponse {
   return {
@@ -18,7 +20,7 @@ describe('buildStressIntervals', () => {
       { timestamp: '2026-02-26T04:30:00', zone: 'relaxed' }, // t=30
       { timestamp: '2026-02-26T05:00:00', zone: 'engaged' }, // t=60
     ])
-    const out = buildStressIntervals(b)
+    const out = buildStressIntervals(b, anchor, WINDOW)
     expect(out).toEqual([
       { start: 0, end: 60, zone: 'relaxed' },
       { start: 60, end: 90, zone: 'engaged' },
@@ -32,7 +34,7 @@ describe('buildStressIntervals', () => {
       { timestamp: '2026-02-26T05:00:00', zone: 'restored' }, // t=60
       { timestamp: '2026-02-26T08:00:00', zone: 'restored' }, // t=240 (big gap)
     ])
-    const out = buildStressIntervals(b)
+    const out = buildStressIntervals(b, anchor, WINDOW)
     // Median spacing is 30, so the run before the gap covers [0,90] (last band
     // extends one span past t=60) and the far sample is its own [240,270].
     expect(out).toEqual([
@@ -43,6 +45,6 @@ describe('buildStressIntervals', () => {
 
   it('skips unknown zones', () => {
     const b = bundle([{ timestamp: '2026-02-26T04:00:00', zone: 'mystery' }])
-    expect(buildStressIntervals(b)).toEqual([])
+    expect(buildStressIntervals(b, anchor, WINDOW)).toEqual([])
   })
 })

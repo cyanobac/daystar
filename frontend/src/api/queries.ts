@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { api } from './client'
 
@@ -26,6 +26,22 @@ export function useBundle(day: string | null) {
     queryKey: queryKeys.bundle(day ?? ''),
     queryFn: () => api.getBundle(day!),
     enabled: day != null,
+  })
+}
+
+/**
+ * Fetch a set of circadian-day bundles in parallel for a multi-day window
+ * (36h/48h, or a 24h window offset across the 04:00 boundary). Reuses
+ * `queryKeys.bundle`, so each day stays cache-shared with `useBundle`/prefetch —
+ * the common single-day window does no extra work. Missing (gap) days should be
+ * filtered out by the caller before calling this.
+ */
+export function useBundleWindow(dates: string[]) {
+  return useQueries({
+    queries: dates.map((day) => ({
+      queryKey: queryKeys.bundle(day),
+      queryFn: () => api.getBundle(day),
+    })),
   })
 }
 

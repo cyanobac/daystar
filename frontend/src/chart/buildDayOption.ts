@@ -11,7 +11,8 @@ import type { TimelineEvent } from '../viewmodel/events'
 import type { EventDetail } from '../viewmodel/eventDetails'
 import { buildStressIntervals } from '../viewmodel/stress'
 import { buildHypnogram, STAGE_LABELS } from '../viewmodel/hypnogram'
-import { CIRCADIAN_MINUTES, formatCircadianLabel } from '../viewmodel/circadian'
+import { formatCircadianLabel } from '../viewmodel/circadian'
+import type { ViewWindow } from '../state/viewWindow'
 import { titleCase } from '../viewmodel/format'
 import {
   axisRange,
@@ -63,12 +64,14 @@ export function buildDayOption(
   bundle: BundleResponse,
   theme: Theme,
   events: TimelineEvent[],
+  window: ViewWindow,
 ): EChartsOption {
   const c = theme.chart
-  const hrData = buildMergedHr(bundle)
-  const hrvData = buildMergedHrv(bundle)
-  const hypnoData = buildHypnogram(bundle)
-  const stress = buildStressIntervals(bundle)
+  const { anchor, minutes: xMax } = window
+  const hrData = buildMergedHr(bundle, anchor)
+  const hrvData = buildMergedHrv(bundle, anchor)
+  const hypnoData = buildHypnogram(bundle, anchor)
+  const stress = buildStressIntervals(bundle, anchor, xMax)
   const phys = bundle.summary.physiology
   const [hrMin, hrMax] = axisRange(phys.hr.min, phys.hr.max, [40, 120])
   const [hrvMin, hrvMax] = axisRange(phys.hrv.min, phys.hrv.max, [0, 100])
@@ -173,18 +176,18 @@ export function buildDayOption(
       borderWidth: 1,
     })),
     xAxis: [
-      xAxisFor(c, { gridIndex: 0, min: 0, max: CIRCADIAN_MINUTES, interval: 180 }),
-      xAxisFor(c, { gridIndex: 1, min: 0, max: CIRCADIAN_MINUTES, interval: 180 }),
+      xAxisFor(c, { gridIndex: 0, min: 0, max: xMax, interval: 180 }),
+      xAxisFor(c, { gridIndex: 1, min: 0, max: xMax, interval: 180 }),
       // Events lane is decoupled: no shared crosshair, its own item tooltip.
       xAxisFor(c, {
         gridIndex: 2,
         min: 0,
-        max: CIRCADIAN_MINUTES,
+        max: xMax,
         interval: 180,
         label: (v: number) => formatCircadianLabel(v),
         pointer: false,
       }),
-      xAxisFor(c, { gridIndex: 3, min: 0, max: CIRCADIAN_MINUTES, interval: 180 }),
+      xAxisFor(c, { gridIndex: 3, min: 0, max: xMax, interval: 180 }),
     ],
     yAxis: [
       valueYAxis(c, 0, 'HR', [hrMin, hrMax]),

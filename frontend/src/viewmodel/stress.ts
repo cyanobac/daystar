@@ -1,5 +1,5 @@
 import type { BundleResponse } from '../api/client'
-import { CIRCADIAN_MINUTES, toCircadianMinutes } from './circadian'
+import { toCircadianMinutes } from './circadian'
 
 export interface StressInterval {
   start: number
@@ -26,8 +26,12 @@ function median(values: number[]): number {
  * typical sample spacing — so real gaps stay unshaded rather than bridged.
  * Contiguous same-zone bands are merged into one rect for clean rendering.
  */
-export function buildStressIntervals(bundle: BundleResponse): StressInterval[] {
-  const dayStart = new Date(bundle.day_start)
+export function buildStressIntervals(
+  bundle: BundleResponse,
+  anchor: Date,
+  windowMin: number,
+): StressInterval[] {
+  const dayStart = anchor
   const samples = bundle.timeseries.stress_samples
     .filter((s) => s.timestamp != null && s.zone != null)
     .map((s) => ({ t: toCircadianMinutes(s.timestamp!, dayStart), zone: s.zone as string }))
@@ -44,7 +48,7 @@ export function buildStressIntervals(bundle: BundleResponse): StressInterval[] {
     const next = samples[i + 1]
     const rawEnd = next ? Math.min(next.t, s.t + span) : s.t + span
     const start = Math.max(0, s.t)
-    const end = Math.min(CIRCADIAN_MINUTES, rawEnd)
+    const end = Math.min(windowMin, rawEnd)
     if (end <= start) continue
 
     const last = intervals[intervals.length - 1]

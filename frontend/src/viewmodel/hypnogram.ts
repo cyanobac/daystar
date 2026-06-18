@@ -21,8 +21,8 @@ const GAP_BREAK_MINUTES = 16
  * concatenated with `[t, null]` breaks between periods and across internal gaps.
  * The view-model stays theme-agnostic — color/labels are applied in the chart.
  */
-export function buildHypnogram(bundle: BundleResponse): LineData {
-  const dayStart = new Date(bundle.day_start)
+export function buildHypnogram(bundle: BundleResponse, anchor: Date): LineData {
+  const dayStart = anchor
   const out: LineData = []
 
   for (const sleep of bundle.sleep.all) {

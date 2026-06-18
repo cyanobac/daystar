@@ -1,8 +1,10 @@
 # Daystar Frontend (the day-view UI)
 
 The single-user web **day view** under `frontend/`. It reads the bundle API and
-renders one circadian day as a stacked multi-lane timeline, with a dark/light
-theme, per-event hover detail, and click-to-zoom into a single event.
+renders a circadian day as a stacked multi-lane timeline, with a dark/light
+theme, per-event hover detail, and click-to-zoom into a single event. The window
+can be **widened** (24h / 36h / 48h, centered on the selected day) and **slid**
+earlier/later by an hour offset, to frame a sleep that spans the 04:00 boundary.
 
 Stack: **React + Vite + TypeScript**, **Apache ECharts** (via `echarts-for-react`),
 **TanStack Query** for data, **Vitest** for unit tests. Light/personal scale,
@@ -22,11 +24,19 @@ through Vite's dev proxy (`/api/*` → `127.0.0.1:8000`; override with
 
 ```
 /days ─▶ useDays ─▶ day navigation (←/→, only days with data, neighbor prefetch)
-/days/{date}/bundle ─▶ useBundle ─▶ BundleResponse ─▶ view-model ─▶ ECharts option
+/days/{date}/bundle ─▶ useBundleWindow(dates) ─▶ combineBundles ─▶ view-model ─▶ ECharts
 ```
 
+A 24h/offset-0 window is one bundle; a wider or offset window spans **2–4
+circadian days**, fetched in parallel by `useBundleWindow` (TanStack `useQueries`,
+cache-shared with `useBundle`/prefetch) and merged into one synthetic
+`BundleResponse` by `viewmodel/combineBundles.ts`. The set of dates a window
+touches is computed by `state/viewWindow.ts:windowDates` and intersected with the
+days-with-data index so gap days are skipped.
+
 `src/api/`: `client.ts` (fetch + contract type re-exports), `queries.ts`
-(`useDays`, `useBundle`, `usePrefetchBundles`), `types.gen.ts` (generated).
+(`useDays`, `useBundle`, `useBundleWindow`, `usePrefetchBundles`), `types.gen.ts`
+(generated).
 
 ## Layers
 
@@ -39,21 +49,33 @@ Each module has a `*.test.ts` beside it.
 
 - `circadian.ts` — `toCircadianMinutes(ts, anchor)` (a plain diff from the anchor)
   and `formatCircadianLabel(min)` (→ wall-clock "HH:MM", handles values outside
-  [0,1440]). Minute 0 = 04:00.
+  [0,1440], so it stays correct across a 36/48h window). Minute 0 = the anchor.
+  The **anchor is no longer always the bundle's 04:00**: the builders take an
+  explicit `anchor: Date` (the *effective anchor*) and the window width, so the
+  same code renders a 24h, 36h, or offset window.
 - `series.ts` — `expandSeries` (contract interval-series → `{t, value}` points,
   skipping nulls) and `buildMergedHr`/`buildMergedHrv` (the "Option C"
   highest-resolution-wins merge across event series + Apple background, with gap
-  breaks).
+  breaks). Take the explicit `anchor`; lines aren't clamped (ECharts clips to the
+  axis range).
 - `hypnogram.ts` — `buildHypnogram` (each sleep's `series.stages` → stepped
   `[circadian-minute, code]` line, broken between sleep periods) and
-  `STAGE_LABELS` (1=Deep, 2=Light, 3=REM, 4=Awake).
-- `events.ts` — `buildTimelineEvents` → precedence-ordered `TimelineEvent`s
-  (sleep < meditation < run < walk), each carrying clamped circadian `start`/`end`
-  for drawing, raw `startTs`/`endTs` for the zoom window, and a `detail`.
+  `STAGE_LABELS` (1=Deep, 2=Light, 3=REM, 4=Awake). Takes the explicit `anchor`.
+- `events.ts` — `buildTimelineEvents(bundle, anchor, windowMin)` →
+  precedence-ordered `TimelineEvent`s (sleep < meditation < run < walk), each
+  carrying circadian `start`/`end` **clamped to `[0, windowMin]`** for drawing
+  (events fully outside the window are dropped), raw `startTs`/`endTs` for the zoom
+  window, and a `detail`.
 - `eventDetails.ts` — `sleepDetail`/`sessionDetail`/`workoutDetail` → a
   `{title, rows}` listing only present fields, **durations as HH:MM** (plus
   distance/pace for workouts).
-- `stress.ts` — `buildStressIntervals` → contiguous same-zone bands; `KNOWN_STRESS_ZONES`.
+- `stress.ts` — `buildStressIntervals(bundle, anchor, windowMin)` → contiguous
+  same-zone bands clamped to the window; `KNOWN_STRESS_ZONES`.
+- `combineBundles.ts` — `combineBundles(bundles, primary)` merges adjacent days'
+  bundles into one synthetic `BundleResponse` (concatenated event/timeseries
+  arrays + recomputed `summary.physiology` min/max). `day_start`/`day`/`metrics`
+  are carried from `primary` for the chips but are **vestigial — never read off a
+  combined bundle**; the builders take the explicit anchor instead.
 - `format.ts` — display helpers (`formatHoursMinutes`, `titleCase`, `formatDayTitle`).
 
 The view-model is **theme-agnostic**: it returns semantic ids (`kind`, `zone`,
@@ -61,14 +83,17 @@ stage code) and color is applied in the chart/components from the active theme.
 
 ### `src/chart/` — ECharts assembly
 
-- `buildDayOption.ts` — one ECharts `option` with **four stacked grids** on a
-  shared circadian X-axis: hypnogram, HR, HRV (line lanes), and an events lane of
-  overlapping precedence-ordered "fat bars". Linked crosshair + unified tooltip
-  over the data lanes; full-height stress shading behind them. Exports
+- `buildDayOption.ts` — `buildDayOption(bundle, theme, events, window)` → one
+  ECharts `option` with **four stacked grids** on a shared circadian X-axis:
+  hypnogram, HR, HRV (line lanes), and an events lane of overlapping
+  precedence-ordered "fat bars". The X-axis max is `window.minutes` (1440 / 2160 /
+  2880) and `window.anchor` is threaded to the builders. Linked crosshair + unified
+  tooltip over the data lanes; full-height stress shading behind them. Exports
   `CHART_HEIGHT` and `ZOOM_CHART_HEIGHT`.
 - `buildZoomOption.ts` — the zoom `option`: the selected event's time window
   across only its relevant lanes, y-axes autoscaled to the event. Reuses the
-  day-wide series builders and just windows the X-axis.
+  day-wide series builders (passed the window `anchor`) and just windows the
+  X-axis; the active view mode/offset don't affect zoom.
 - `zoomLayout.ts` (unit-tested) — pure `lanesForKind(kind)` and
   `computeLaneGrids(n, totalHeight)` (stack N lanes filling the height).
 - `chartShared.ts` — helpers shared by both builders so they can't drift:
@@ -77,16 +102,27 @@ stage code) and color is applied in the chart/components from the active theme.
 - `DayTimeline.tsx` — owns the ECharts instance; renders the day option or, when
   an event is selected (prop from `App`), the zoom option + a `← Back` bar.
 
-### `src/components/`, `src/hooks/`, `src/theme/`
+### `src/state/`, `src/components/`, `src/hooks/`, `src/theme/`
 
-- `components/` — `DayHeader` (date title, ←/→ nav, theme toggle), `SummaryChips`
-  (at-a-glance counts/totals; chips double as the events-lane legend).
+- `state/viewWindow.ts` (unit-tested) — the pure core for view modes + offset:
+  `windowMinutes`, `centeringOffsetMin` (the centered window splits the extra
+  width evenly around the day), `clampOffsetHours` (±12h), `effectiveAnchor`
+  (selected-day 04:00 + centering + offset → the Date that maps to circadian-minute
+  0), and `windowDates` (the circadian dates a window spans). Exports the
+  `ViewWindow { anchor, minutes }` type threaded to the chart.
+- `components/` — `DayHeader` (date title, ←/→ nav, **24/36/48h selector**,
+  **◀ −3h / +3h ▶ offset controls**, theme toggle), `SummaryChips` (at-a-glance
+  counts/totals — always the **selected day only**; chips double as the events-lane
+  legend).
 - `hooks/` — `useDayNavigation` (←/→ over the days-with-data index),
   `useKeyboardNav` (arrow keys).
 - `theme/` — see below.
 
-`App.tsx` wires it together and **owns the zoom selection** so it can hide the
-header + chips while zoomed.
+`App.tsx` wires it together and **owns the view state**: zoom selection, the
+**view mode** (persisted to `localStorage['daystar-viewmode']`, like the theme),
+and the **offset** (reset to 0 on day change). It computes the window dates, fetches
+them with `useBundleWindow`, merges with `combineBundles`, and hides the header +
+chips while zoomed.
 
 ## Theming (dark by default)
 
@@ -107,9 +143,17 @@ header + chips while zoomed.
 ## Interactions
 
 - **Day navigation** — ←/→ (or the header arrows) move over days that have data;
-  neighbors are prefetched for instant nav.
+  neighbors are prefetched for instant nav. Changing day resets the offset.
+- **View mode** — the **24h / 36h / 48h** selector widens the window, kept
+  *centered* on the selected day (the extra hours split evenly before and after).
+  36/48h windows pull in the neighbor day(s); the mode persists across sessions.
+- **Anchor offset** — **◀ −3h / +3h ▶** slides the whole window earlier or later
+  (±3h steps, clamped to ±12h); the middle button shows the current offset and
+  resets it. Sliding earlier reveals a sleep that began before 04:00 (otherwise
+  clipped at the left edge), pulling the prior day's bundle into view.
 - **Hover (data lanes)** — a linked crosshair + unified tooltip showing HR / HRV /
-  sleep stage / stress at the cursor.
+  sleep stage / stress at the cursor (wall-clock labels stay correct across the
+  04:00 boundary in wide/offset windows).
 - **Hover (events lane)** — **decoupled** from the shared crosshair: each bar has
   its own item-triggered tooltip listing that event's details. Overlapping bars
   resolve to the topmost (highest-precedence) one. (Implemented with global
@@ -138,7 +182,7 @@ npm install
 npm run dev          # Vite dev server at http://localhost:5173
 npm run build        # tsc -b + vite build
 npm run lint         # eslint
-npm run test         # vitest unit tests (view-model + zoom-layout)
+npm run test         # vitest unit tests (view-model + viewWindow + zoom-layout)
 npm run gen:types    # regenerate src/api/types.gen.ts from the live /openapi.json
 ```
 
@@ -148,6 +192,9 @@ npm run gen:types    # regenerate src/api/types.gen.ts from the live /openapi.js
 - **Tree-shake ECharts** (`echarts/core` + explicit registration) — prod bundle
   ~1.3 MB from the full import.
 - **Responsive chart height** instead of fixed constants.
+- **Wide-window polish**: the X-axis keeps 3h ticks at 48h (16 labels — a bit
+  dense), and the summary chips still reflect only the selected day in 36/48h
+  windows (neighbor days aren't summarized).
 - Phase 1 spec §10 leftovers: a details/overview **side panel**, a sleep
   **hypnogram strip** under the day-view sleep bar, and new event glyphs
   (work/meals/coffee — precedence slots reserved in `viewmodel/events.ts`).

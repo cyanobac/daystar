@@ -117,27 +117,42 @@ X-axis** — hypnogram, HR, HRV (line lanes) and an events lane of overlapping
 precedence-ordered bars — with full-height stress shading and a linked crosshair.
 **Dark mode is the default** (toggle in the header); **hovering** an event shows
 its detail; **clicking** an event **zooms** into its time window (only the lanes
-relevant to its kind, day chrome hidden). See `docs/frontend.md` for the full
-behavior.
+relevant to its kind, day chrome hidden). The window can be **widened** (24h / 36h
+/ 48h, centered on the selected day) and **offset** earlier/later (±3h steps,
+clamped ±12h) to frame a sleep that crosses the 04:00 boundary — a **`ViewWindow
+{ anchor, minutes }`** (from `state/viewWindow.ts`) is threaded to the builders
+instead of the old hardcoded `bundle.day_start` anchor + 1440-minute width. Such
+windows span **2–4 circadian days**, fetched in parallel (`useBundleWindow`) and
+merged into one synthetic bundle (`viewmodel/combineBundles.ts`). See
+`docs/frontend.md` for the full behavior.
 
 Structure (`frontend/src/`):
 - `api/` — `client.ts` (fetch + contract type re-exports), `queries.ts` (TanStack
-  hooks: `useDays`, `useBundle`, neighbor prefetch), `types.gen.ts` (generated).
+  hooks: `useDays`, `useBundle`, `useBundleWindow` (multi-day `useQueries`),
+  neighbor prefetch), `types.gen.ts` (generated).
+- `state/` — `viewWindow.ts` (pure, tested): view-mode + offset math
+  (`windowMinutes`, `centeringOffsetMin`, `clampOffsetHours`, `effectiveAnchor`,
+  `windowDates`) and the `ViewWindow` type.
 - `viewmodel/` — pure **bundle → chart** transforms (the tested core), each with a
-  `*.test.ts`: `circadian.ts` (offset-from-04:00 minutes + axis labels; ECharts
-  never sees timestamps), `series.ts` (`expandSeries`; `buildMergedHr`/
-  `buildMergedHrv` — Option C highest-resolution-wins merge), `hypnogram.ts`
-  (stepped sleep stages), `events.ts` (precedence-ordered `TimelineEvent`s with raw
-  ts + detail), `eventDetails.ts` (per-kind `{title, rows}`, durations HH:MM),
-  `stress.ts`, `format.ts`. **Theme-agnostic** — returns `kind`/`zone`/stage ids,
-  not colors.
-- `chart/` — `buildDayOption.ts` (the day option), `buildZoomOption.ts` (the zoom
-  option), `zoomLayout.ts` (pure, tested: `lanesForKind` + `computeLaneGrids`),
-  `chartShared.ts` (axis/series factories + `axisRange`/`nearestValue`/
-  `windowMinMax` shared by both builders), `DayTimeline.tsx`.
-- `components/` (`DayHeader` incl. theme toggle, `SummaryChips`), `hooks/`
-  (`useDayNavigation`, `useKeyboardNav`), `theme/` (`theme.ts` light/dark palettes,
-  `ThemeProvider.tsx` + `themeContext.ts`).
+  `*.test.ts`: `circadian.ts` (minutes-from-anchor + axis labels; ECharts never
+  sees timestamps), `series.ts` (`expandSeries`; `buildMergedHr`/`buildMergedHrv` —
+  Option C highest-resolution-wins merge), `hypnogram.ts` (stepped sleep stages),
+  `events.ts` (precedence-ordered `TimelineEvent`s with raw ts + detail),
+  `eventDetails.ts` (per-kind `{title, rows}`, durations HH:MM), `stress.ts`,
+  `combineBundles.ts` (merge N adjacent-day bundles for a multi-day window),
+  `format.ts`. Builders take an explicit `anchor: Date` (+ window width for the
+  clamped ones), not `bundle.day_start`. **Theme-agnostic** — returns
+  `kind`/`zone`/stage ids, not colors.
+- `chart/` — `buildDayOption.ts` (the day option; x-axis max = `window.minutes`),
+  `buildZoomOption.ts` (the zoom option), `zoomLayout.ts` (pure, tested:
+  `lanesForKind` + `computeLaneGrids`), `chartShared.ts` (axis/series factories +
+  `axisRange`/`nearestValue`/`windowMinMax` shared by both builders),
+  `DayTimeline.tsx`.
+- `components/` (`DayHeader` incl. 24/36/48h selector + ±offset controls + theme
+  toggle, `SummaryChips`), `hooks/` (`useDayNavigation`, `useKeyboardNav`),
+  `theme/` (`theme.ts` light/dark palettes, `ThemeProvider.tsx` + `themeContext.ts`).
+- `App.tsx` owns the view state: zoom selection, view mode (persisted to
+  `localStorage['daystar-viewmode']`), and offset (reset to 0 on day change).
 
 Conventions: **ECharts can't read CSS variables**, so color is a single TS source
 of truth in `theme/theme.ts` (handed to the chart) mirrored by a `data-theme` CSS

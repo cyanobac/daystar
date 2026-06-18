@@ -1,5 +1,5 @@
 import type { BundleResponse } from '../api/client'
-import { CIRCADIAN_MINUTES, toCircadianMinutes } from './circadian'
+import { toCircadianMinutes } from './circadian'
 import { sleepDetail, sessionDetail, workoutDetail, type EventDetail } from './eventDetails'
 
 // Phase 1 event kinds. Precedence (z, higher draws on top) follows the spec:
@@ -9,7 +9,7 @@ export type EventKind = 'sleep' | 'meditation' | 'run' | 'walk'
 export interface TimelineEvent {
   kind: EventKind
   label: string
-  /** clamped circadian minutes within [0, 1440] (for drawing) */
+  /** clamped circadian minutes within the window [0, windowMin] (for drawing) */
   start: number
   end: number
   /** raw ISO timestamps (unclamped) — used to window the zoom view */
@@ -50,13 +50,15 @@ function makeEvent(
   startTs: string | null,
   endTs: string | null,
   dayStart: Date,
+  windowMin: number,
   detail: EventDetail,
 ): TimelineEvent | null {
   if (!startTs || !endTs) return null
-  // Events can start before the 04:00 anchor (e.g. a sleep that began the prior
-  // evening) or end after it; clamp to the visible day for drawing.
+  // Events can start before the window anchor or end after it; clamp to the
+  // visible window for drawing. An event fully outside the window clamps to a
+  // zero-or-negative span and is dropped below.
   const start = Math.max(0, toCircadianMinutes(startTs, dayStart))
-  const end = Math.min(CIRCADIAN_MINUTES, toCircadianMinutes(endTs, dayStart))
+  const end = Math.min(windowMin, toCircadianMinutes(endTs, dayStart))
   if (end <= start) return null
   const style = KIND_STYLE[kind]
   return {
@@ -87,22 +89,26 @@ function workoutKind(type: string | null): EventKind | null {
  * events, sorted by precedence (lowest z first) so that drawing in order leaves
  * higher-precedence bars on top where they overlap.
  */
-export function buildTimelineEvents(bundle: BundleResponse): TimelineEvent[] {
-  const dayStart = new Date(bundle.day_start)
+export function buildTimelineEvents(
+  bundle: BundleResponse,
+  anchor: Date,
+  windowMin: number,
+): TimelineEvent[] {
+  const dayStart = anchor
   const events: TimelineEvent[] = []
 
   for (const s of bundle.sleep.all) {
-    const e = makeEvent('sleep', s.start, s.end, dayStart, sleepDetail(s))
+    const e = makeEvent('sleep', s.start, s.end, dayStart, windowMin, sleepDetail(s))
     if (e) events.push(e)
   }
   for (const s of bundle.sessions) {
-    const e = makeEvent('meditation', s.start, s.end, dayStart, sessionDetail(s))
+    const e = makeEvent('meditation', s.start, s.end, dayStart, windowMin, sessionDetail(s))
     if (e) events.push(e)
   }
   for (const w of bundle.workouts) {
     const kind = workoutKind(w.type)
     if (!kind) continue
-    const e = makeEvent(kind, w.start, w.end, dayStart, workoutDetail(w))
+    const e = makeEvent(kind, w.start, w.end, dayStart, windowMin, workoutDetail(w))
     if (e) events.push(e)
   }
 
