@@ -1,0 +1,116 @@
+import type { components } from '../api/types.gen'
+import { formatHoursMinutes, titleCase } from './format'
+
+// Per-event detail used by the Events-lane tooltip: a title plus label/value
+// rows. Durations render as HH:MM. The view-model stays presentation-light — the
+// chart turns these rows into tooltip HTML.
+
+type SleepDTO = components['schemas']['SleepDTO']
+type SessionDTO = components['schemas']['SessionDTO']
+type WorkoutDTO = components['schemas']['WorkoutDTO']
+
+export interface DetailRow {
+  label: string
+  value: string
+}
+export interface EventDetail {
+  title: string
+  rows: DetailRow[]
+}
+
+/** "2026-02-26T06:28:29" -> "06:28" (naive local timestamps). */
+function clock(ts: string | null | undefined): string {
+  return ts ? ts.slice(11, 16) : '—'
+}
+
+/** Whole-second span between two naive-local timestamps, or null if either absent. */
+function spanSeconds(start: string | null, end: string | null): number | null {
+  if (!start || !end) return null
+  return (new Date(end).getTime() - new Date(start).getTime()) / 1000
+}
+
+function durSeconds(d: SleepDTO['durations'] | null | undefined, key: string): number | null {
+  const v = d?.[key]
+  return typeof v === 'number' ? v : null
+}
+
+function metricNum(m: Record<string, unknown> | null | undefined, key: string): number | null {
+  const v = m?.[key]
+  return typeof v === 'number' ? v : null
+}
+
+/** "long_sleep" -> "Long Sleep". */
+function prettyType(s: string | null | undefined): string | null {
+  if (!s) return null
+  return s
+    .split('_')
+    .map((w) => titleCase(w))
+    .join(' ')
+}
+
+/** Decimal minutes-per-mile -> "9:30 /mi". */
+function formatPace(p: number | null | undefined): string | null {
+  if (p == null) return null
+  let m = Math.floor(p)
+  let s = Math.round((p - m) * 60)
+  if (s === 60) {
+    m += 1
+    s = 0
+  }
+  return `${m}:${String(s).padStart(2, '0')} /mi`
+}
+
+// Row pushers that skip absent data so a tooltip lists only what's present.
+function pushDur(rows: DetailRow[], label: string, seconds: number | null): void {
+  if (seconds != null) rows.push({ label, value: formatHoursMinutes(seconds / 60) })
+}
+function pushNum(rows: DetailRow[], label: string, value: number | null, unit: string): void {
+  if (value != null) rows.push({ label, value: `${value} ${unit}` })
+}
+function pushText(rows: DetailRow[], label: string, value: string | null): void {
+  if (value) rows.push({ label, value })
+}
+
+const timeRow = (start: string | null, end: string | null): DetailRow => ({
+  label: 'Time',
+  value: `${clock(start)}–${clock(end)}`,
+})
+
+export function sleepDetail(s: SleepDTO): EventDetail {
+  const d = s.durations
+  const m = s.metrics
+  const rows: DetailRow[] = [timeRow(s.start, s.end)]
+  pushDur(rows, 'In bed', durSeconds(d, 'in_bed_seconds'))
+  pushDur(rows, 'Asleep', durSeconds(d, 'sleep_seconds'))
+  pushDur(rows, 'Deep', durSeconds(d, 'deep_seconds'))
+  pushDur(rows, 'REM', durSeconds(d, 'rem_seconds'))
+  pushDur(rows, 'Light', durSeconds(d, 'light_seconds'))
+  pushDur(rows, 'Awake', durSeconds(d, 'awake_seconds'))
+  pushText(rows, 'Efficiency', metricNum(m, 'efficiency') != null ? `${metricNum(m, 'efficiency')}%` : null)
+  pushNum(rows, 'Avg HR', metricNum(m, 'avg_hr'), 'bpm')
+  pushNum(rows, 'Avg HRV', metricNum(m, 'avg_hrv'), 'ms')
+  pushNum(rows, 'Lowest HR', metricNum(m, 'lowest_hr'), 'bpm')
+  return { title: prettyType(s.session_type) ?? 'Sleep', rows }
+}
+
+export function sessionDetail(s: SessionDTO): EventDetail {
+  const m = s.metrics
+  const rows: DetailRow[] = [timeRow(s.start, s.end)]
+  pushDur(rows, 'Duration', spanSeconds(s.start, s.end))
+  pushText(rows, 'Mood', s.mood ? titleCase(s.mood) : null)
+  pushNum(rows, 'Avg HR', metricNum(m, 'avg_hr'), 'bpm')
+  pushNum(rows, 'Avg HRV', metricNum(m, 'avg_hrv'), 'ms')
+  pushNum(rows, 'Lowest HR', metricNum(m, 'lowest_hr'), 'bpm')
+  return { title: s.type ? titleCase(s.type) : 'Meditation', rows }
+}
+
+export function workoutDetail(w: WorkoutDTO): EventDetail {
+  const m = w.metrics
+  const rows: DetailRow[] = [timeRow(w.start, w.end)]
+  pushDur(rows, 'Duration', spanSeconds(w.start, w.end))
+  pushText(rows, 'Distance', w.distance_mi != null ? `${Number(w.distance_mi).toFixed(2)} mi` : null)
+  pushText(rows, 'Pace', formatPace(w.pace_min_per_mile as number | null))
+  pushNum(rows, 'Avg HR', metricNum(m, 'avg_hr'), 'bpm')
+  pushNum(rows, 'Max HR', metricNum(m, 'max_hr'), 'bpm')
+  return { title: w.type ? titleCase(w.type) : 'Workout', rows }
+}

@@ -8,12 +8,22 @@ import type { BundleResponse } from '../api/client'
 import type { Theme } from '../theme/theme'
 import { buildMergedHr, buildMergedHrv, type LineData } from '../viewmodel/series'
 import { buildTimelineEvents } from '../viewmodel/events'
+import type { EventDetail } from '../viewmodel/eventDetails'
 import { buildStressIntervals } from '../viewmodel/stress'
 import { buildHypnogram, STAGE_LABELS } from '../viewmodel/hypnogram'
 import { CIRCADIAN_MINUTES, formatCircadianLabel } from '../viewmodel/circadian'
 import { titleCase } from '../viewmodel/format'
 
 const EVENT_BAR_HEIGHT = 16
+
+/** Render an event's detail (title + rows) as tooltip HTML. */
+function eventTooltipHtml(detail: EventDetail): string {
+  const head = `<div style="font-weight:600;margin-bottom:3px">${detail.title}</div>`
+  const body = detail.rows
+    .map((r) => `<span style="opacity:0.7">${r.label}:</span> ${r.value}`)
+    .join('<br/>')
+  return head + body
+}
 
 // Vertical layout (pixels). Lanes share the circadian X-axis; only the bottom
 // (events) lane shows time labels. The hypnogram sits above HR at half its
@@ -187,6 +197,8 @@ export function buildDayOption(bundle: BundleResponse, theme: Theme): EChartsOpt
         ...sharedXAxis,
         gridIndex: 2,
         axisLabel: { color: c.axisText, formatter: (v: number) => formatCircadianLabel(v) },
+        // Events lane is decoupled: no shared crosshair, its own item tooltip.
+        axisPointer: { show: false },
       },
       { ...sharedXAxis, gridIndex: 3, axisLabel: { show: false } },
     ],
@@ -230,7 +242,9 @@ export function buildDayOption(bundle: BundleResponse, theme: Theme): EChartsOpt
       },
     ],
     axisPointer: {
-      link: [{ xAxisIndex: 'all' }],
+      // Link the data lanes only (HR=0, HRV=1, hypnogram=3); the events lane (2)
+      // is intentionally left out so it doesn't share the crosshair.
+      link: [{ xAxisIndex: [0, 1, 3] }],
       snap: true,
     },
     tooltip: {
@@ -304,7 +318,15 @@ export function buildDayOption(bundle: BundleResponse, theme: Theme): EChartsOpt
         yAxisIndex: 2,
         data: eventData,
         renderItem: renderEventBar,
-        silent: true,
+        // Per-event detail tooltip, decoupled from the shared axis tooltip.
+        // Overlapping bars resolve to the topmost (highest precedence) one.
+        tooltip: {
+          trigger: 'item',
+          formatter: (p) => {
+            const e = events[(p as { dataIndex: number }).dataIndex]
+            return e ? eventTooltipHtml(e.detail) : ''
+          },
+        },
       },
     ],
   }

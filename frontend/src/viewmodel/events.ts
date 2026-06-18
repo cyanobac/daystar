@@ -1,5 +1,6 @@
 import type { BundleResponse } from '../api/client'
 import { CIRCADIAN_MINUTES, toCircadianMinutes } from './circadian'
+import { sleepDetail, sessionDetail, workoutDetail, type EventDetail } from './eventDetails'
 
 // Phase 1 event kinds. Precedence (z, higher draws on top) follows the spec:
 // sleep < meditation < run < walk (work/food/coffee are Phase 2).
@@ -16,6 +17,8 @@ export interface TimelineEvent {
   endClock: string
   glyph?: string
   z: number
+  /** title + label/value rows for the Events-lane detail tooltip */
+  detail: EventDetail
 }
 
 interface KindStyle {
@@ -44,6 +47,7 @@ function makeEvent(
   startTs: string | null,
   endTs: string | null,
   dayStart: Date,
+  detail: EventDetail,
 ): TimelineEvent | null {
   if (!startTs || !endTs) return null
   // Events can start before the 04:00 anchor (e.g. a sleep that began the prior
@@ -61,6 +65,7 @@ function makeEvent(
     endClock: clockOf(endTs),
     glyph: style.glyph,
     z: style.z,
+    detail,
   }
 }
 
@@ -82,17 +87,17 @@ export function buildTimelineEvents(bundle: BundleResponse): TimelineEvent[] {
   const events: TimelineEvent[] = []
 
   for (const s of bundle.sleep.all) {
-    const e = makeEvent('sleep', s.start, s.end, dayStart)
+    const e = makeEvent('sleep', s.start, s.end, dayStart, sleepDetail(s))
     if (e) events.push(e)
   }
   for (const s of bundle.sessions) {
-    const e = makeEvent('meditation', s.start, s.end, dayStart)
+    const e = makeEvent('meditation', s.start, s.end, dayStart, sessionDetail(s))
     if (e) events.push(e)
   }
   for (const w of bundle.workouts) {
     const kind = workoutKind(w.type)
     if (!kind) continue
-    const e = makeEvent(kind, w.start, w.end, dayStart)
+    const e = makeEvent(kind, w.start, w.end, dayStart, workoutDetail(w))
     if (e) events.push(e)
   }
 
