@@ -207,7 +207,7 @@ export function buildDayOption(
         min: 0,
         max: xMax,
         interval: 180,
-        label: (v: number) => formatCircadianLabel(v),
+        label: (v: number) => formatCircadianLabel(v, anchor),
         pointer: false,
       }),
       xAxisFor(c, { gridIndex: 3, min: 0, max: xMax, interval: 180 }),
@@ -236,7 +236,7 @@ export function buildDayOption(
         const hr = nearestValue(hrData, x)
         const hrv = nearestValue(hrvData, x)
         const fmt = (v: number | null, unit: string) => (v == null ? '—' : `${Math.round(v)} ${unit}`)
-        const lines = [formatCircadianLabel(x), `HR: ${fmt(hr, 'bpm')}`, `HRV: ${fmt(hrv, 'ms')}`]
+        const lines = [formatCircadianLabel(x, anchor), `HR: ${fmt(hr, 'bpm')}`, `HRV: ${fmt(hrv, 'ms')}`]
         const stage = nearestValue(hypnoData, x, 5)
         if (stage != null) lines.push(`Sleep: ${STAGE_LABELS[stage] ?? '—'}`)
         const zone = stress.find((s) => x >= s.start && x <= s.end)?.zone

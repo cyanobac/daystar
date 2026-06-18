@@ -49,8 +49,12 @@ assembly. ECharts never sees timestamps — only circadian minutes.
 Each module has a `*.test.ts` beside it.
 
 - `circadian.ts` — `toCircadianMinutes(ts, anchor)` (a plain diff from the anchor)
-  and `formatCircadianLabel(min)` (→ wall-clock "HH:MM", handles values outside
-  [0,1440], so it stays correct across a 36/48h window). Minute 0 = the anchor.
+  and `formatCircadianLabel(min, anchor)` (→ wall-clock "HH:MM", handles values
+  outside [0,1440], so it stays correct across a 36/48h window). Minute 0 = the
+  anchor, and the label's origin is the **anchor's wall-clock time** (not a fixed
+  04:00) — so ticks/tooltips track the window: 24h-aligned reads 04:00 at the left,
+  48h-aligned 16:00 (the day's 04:00 sits centered), and each offset step shifts
+  them accordingly.
   The **anchor is no longer always the bundle's 04:00**: the builders take an
   explicit `anchor: Date` (the *effective anchor*) and the window width, so the
   same code renders a 24h, 36h, or offset window.
@@ -116,8 +120,10 @@ stage code) and color is applied in the chart/components from the active theme.
   (selected-day 04:00 + centering + offset → the Date that maps to circadian-minute
   0), and `windowDates` (the circadian dates a window spans). Exports the
   `ViewWindow { anchor, minutes }` type threaded to the chart.
-- `components/` — `DayHeader` (date title, ←/→ nav, **24/36/48h selector**,
-  **◀ −3h / +3h ▶ offset controls**, theme toggle), `SummaryChips` (at-a-glance
+- `components/` — `DayHeader` (a **single control row**, left→right: ←,
+  **◀ −3h**, the date title (`Sat 2026-02-28`, centered), **24/36/48h selector**,
+  the **aligned/offset** readout (click to reset), **+3h ▶**, →, theme toggle),
+  `SummaryChips` (at-a-glance
   counts/totals — always the **selected day only**; chips double as the events-lane
   legend).
 - `hooks/` — `useDayNavigation` (←/→ over the days-with-data index),
@@ -178,10 +184,15 @@ chips while zoomed.
 - ECharts works entirely in **circadian minutes** — never timestamps.
 - Color lives in `theme/theme.ts` (mirrored by the `data-theme` CSS tokens); the
   view-model never bakes in color.
-- Chart height is **viewport-driven**: the `.chart-card` flex-fills the page (with
-  a `min-height` floor), a `ResizeObserver` (`hooks/useElementSize.ts`) measures it,
-  and the builders scale their lanes to that height. `CHART_HEIGHT` /
-  `ZOOM_CHART_HEIGHT` are the proportion baselines + fallbacks.
+- Chart height is **viewport-driven**: `.app` is a definite-height (`100dvh`) flex
+  column; the `.chart-card` flex-fills it (down to a `min-height` floor, 320px), a
+  `ResizeObserver` (`hooks/useElementSize.ts`) measures it, and the builders scale
+  their lanes to that height. `CHART_HEIGHT` / `ZOOM_CHART_HEIGHT` are the
+  proportion baselines + fallbacks. Two CSS details are load-bearing for resize:
+  `.app` uses a **definite** height (not `min-height`) and `.chart-card` uses
+  **`overflow: hidden`** — together they stop the chart's explicit pixel height
+  from feeding back and preventing shrink. A `min-width` (720px) on `.app` gives a
+  horizontal floor (page scrolls rather than colliding the 48h tick labels).
 - `ReactECharts notMerge` is used so the day (4 grids) ↔ zoom (1–3 grids) swap is clean.
 
 ## Run (from `frontend/`; backend must be up for the dev proxy)

@@ -1,11 +1,17 @@
 .app {
   max-width: 960px;
+  /* Horizontal floor: below this the page scrolls instead of squashing the date
+     and colliding the 48h tick labels. */
+  min-width: 720px;
   margin: 0 auto;
   padding: 24px;
   box-sizing: border-box;
-  /* Fill the viewport so the chart can grow to fit; grows past it if content
-     (header + chips + the chart's min-height) needs more room. */
-  min-height: 100dvh;
+  /* Lock the column to the viewport (definite height, not min-height) so the
+     flex card is sized purely by available space. With min-height the page could
+     grow to fit the chart's explicit height, which let the card spring back to
+     its old size on shrink (the ResizeObserver then never saw the change). On
+     very short screens the body scrolls. */
+  height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -18,31 +24,42 @@
   flex-direction: column;
 }
 
-/* The bordered chart card fills the timeline, with a floor so it never shrinks
-   below the original tuned look on short viewports. */
+/* The bordered chart card fills the timeline, with a floor so it stays usable on
+   short viewports. `overflow: hidden` is load-bearing: the chart wrapper carries
+   an explicit (last-measured) pixel height, and without clipping it would spill
+   out on shrink and — via .app's growable min-height — pull the flex card back to
+   its old size, so the ResizeObserver never sees the shrink. Clipping breaks that
+   loop so the chart tracks the window in both directions. */
 .chart-card {
   flex: 1;
-  min-height: 520px;
+  min-height: 320px;
+  overflow: hidden;
 }
 
 .error {
   color: var(--error);
 }
 
-/* Day header */
-.day-nav {
+/* Day header — a single row of controls:
+   ← | ◀ −3h | Date | 24/36/48 | aligned | +3h ▶ | → | theme */
+.header-row {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 
-.day-nav h1 {
+.header-row h1 {
   margin: 0;
   flex: 1;
   text-align: center;
+  /* A step up from the 13px controls; lighter than the global h1 (28px/600). */
+  font-size: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
-.day-nav button {
+/* Prev/next day + theme toggle: square icon buttons. */
+.nav-btn {
   font-size: 20px;
   line-height: 1;
   width: 40px;
@@ -54,27 +71,17 @@
   cursor: pointer;
 }
 
-.day-nav button:hover:not(:disabled) {
+.nav-btn:hover:not(:disabled) {
   background: var(--panel-hover);
 }
 
-.day-nav button:disabled {
+.nav-btn:disabled {
   opacity: 0.35;
   cursor: default;
 }
 
-/* Theme toggle reuses the nav-button look (it sits inside .day-nav). */
 .theme-toggle {
   font-size: 18px;
-}
-
-/* View-mode + anchor-offset controls (second header row). */
-.view-controls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-  margin-top: 12px;
 }
 
 .seg {
@@ -108,13 +115,8 @@
   font-weight: 600;
 }
 
-.offset {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.offset button {
+/* Anchor-offset step buttons (◀ −3h / +3h ▶). */
+.offset-btn {
   font-size: 13px;
   padding: 6px 10px;
   border: 1px solid var(--border);
@@ -122,27 +124,41 @@
   background: var(--panel);
   color: var(--text);
   cursor: pointer;
+  white-space: nowrap;
 }
 
-.offset button:hover:not(:disabled) {
+.offset-btn:hover:not(:disabled) {
   background: var(--panel-hover);
 }
 
-.offset button:disabled {
+.offset-btn:disabled {
   opacity: 0.35;
   cursor: default;
 }
 
-.offset .offset-value {
+/* The offset readout doubles as the reset-to-aligned button. */
+.offset-value {
   min-width: 64px;
+  padding: 6px 10px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
   color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
 }
 
-.offset .offset-value:disabled {
+.offset-value:hover:not(:disabled) {
+  background: var(--panel-hover);
+}
+
+.offset-value:disabled {
   /* "aligned" state is not actionable, but should stay legible. */
   opacity: 0.7;
+  cursor: default;
 }
 
 /* Zoom mode: back control + selected-event title above the chart. */

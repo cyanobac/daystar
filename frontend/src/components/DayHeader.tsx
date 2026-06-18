@@ -40,25 +40,22 @@ export function DayHeader({
   const { mode, toggle } = useTheme()
   return (
     <header className="day-header">
-      <div className="day-nav">
-        <button onClick={onPrev} disabled={!hasPrev} aria-label="Previous day">
+      <div className="header-row">
+        <button className="nav-btn" onClick={onPrev} disabled={!hasPrev} aria-label="Previous day">
           ←
         </button>
-        <h1>{formatDayTitle(day)}</h1>
-        <button onClick={onNext} disabled={!hasNext} aria-label="Next day">
-          →
-        </button>
-        <button
-          className="theme-toggle"
-          onClick={toggle}
-          aria-label={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          title={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-        >
-          {mode === 'dark' ? '☀' : '☾'}
-        </button>
-      </div>
 
-      <div className="view-controls">
+        <button
+          className="offset-btn"
+          onClick={() => onOffset(-3)}
+          disabled={offsetHours <= -12}
+          aria-label="Shift window 3 hours earlier"
+        >
+          ◀ −3h
+        </button>
+
+        <h1>{formatDayTitle(day)}</h1>
+
         <div className="seg" role="group" aria-label="View mode">
           {VIEW_MODES.map((m) => (
             <button
@@ -72,22 +69,36 @@ export function DayHeader({
           ))}
         </div>
 
-        <div className="offset" role="group" aria-label="Anchor offset">
-          <button onClick={() => onOffset(-3)} disabled={offsetHours <= -12} aria-label="Shift window 3 hours earlier">
-            ◀ −3h
-          </button>
-          <button
-            className="offset-value"
-            onClick={onResetOffset}
-            disabled={offsetHours === 0}
-            title={offsetHours === 0 ? 'Anchored at 04:00' : 'Reset offset'}
-          >
-            {offsetLabel(offsetHours)}
-          </button>
-          <button onClick={() => onOffset(3)} disabled={offsetHours >= 12} aria-label="Shift window 3 hours later">
-            +3h ▶
-          </button>
-        </div>
+        <button
+          className="offset-value"
+          onClick={onResetOffset}
+          disabled={offsetHours === 0}
+          title={offsetHours === 0 ? 'Anchored at 04:00' : 'Reset offset'}
+        >
+          {offsetLabel(offsetHours)}
+        </button>
+
+        <button
+          className="offset-btn"
+          onClick={() => onOffset(3)}
+          disabled={offsetHours >= 12}
+          aria-label="Shift window 3 hours later"
+        >
+          +3h ▶
+        </button>
+
+        <button className="nav-btn" onClick={onNext} disabled={!hasNext} aria-label="Next day">
+          →
+        </button>
+
+        <button
+          className="nav-btn theme-toggle"
+          onClick={toggle}
+          aria-label={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+        >
+          {mode === 'dark' ? '☀' : '☾'}
+        </button>
       </div>
     </header>
   )

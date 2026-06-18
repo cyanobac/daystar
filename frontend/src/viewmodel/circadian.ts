@@ -17,11 +17,15 @@ export function toCircadianMinutes(ts: string, dayStart: Date): number {
 }
 
 /**
- * Circadian minute -> wall-clock "HH:MM". Minute 0 is 04:00; 1440 wraps back to
- * 04:00. Used for the X-axis tick labels.
+ * Circadian minute -> wall-clock "HH:MM" for the X-axis ticks and tooltip.
+ * Minute 0 maps to the window `anchor`'s wall-clock time, which shifts with the
+ * view mode's centering and the manual offset (e.g. 24h-aligned anchors at 04:00,
+ * 48h-aligned at 16:00 the prior day, and each -3h step moves it 3h earlier) — so
+ * the labels track the data instead of assuming a fixed 04:00 origin.
  */
-export function formatCircadianLabel(minutes: number): string {
-  const clock = (((240 + Math.round(minutes)) % 1440) + 1440) % 1440
+export function formatCircadianLabel(minutes: number, anchor: Date): string {
+  const base = anchor.getHours() * 60 + anchor.getMinutes()
+  const clock = (((base + Math.round(minutes)) % 1440) + 1440) % 1440
   const h = Math.floor(clock / 60)
   const m = clock % 60
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
