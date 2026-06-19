@@ -23,11 +23,33 @@ async function getJson<T>(path: string): Promise<T> {
   return (await res.json()) as T
 }
 
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) {
+    throw new ApiError(res.status, `POST ${path} failed: ${res.status} ${res.statusText}`)
+  }
+  return (await res.json()) as T
+}
+
+async function deleteJson(path: string): Promise<void> {
+  const res = await fetch(`${API_BASE}${path}`, { method: 'DELETE' })
+  if (!res.ok) {
+    throw new ApiError(res.status, `DELETE ${path} failed: ${res.status} ${res.statusText}`)
+  }
+}
+
 // Contract types, re-exported from the codegen'd OpenAPI schemas so the rest of
 // the app imports from one place and stays locked to BundleResponse.
 export type DayIndexEntry = components['schemas']['DayIndexEntry']
 export type BundleResponse = components['schemas']['BundleResponse']
 export type Summary = components['schemas']['Summary']
+export type FoodEventDTO = components['schemas']['FoodEventDTO']
+export type FoodTypeDTO = components['schemas']['FoodTypeDTO']
+export type FoodCreateRequest = components['schemas']['FoodCreateRequest']
 
 export const api = {
   /** GET /days — ordered index of circadian days that have data. */
@@ -36,4 +58,13 @@ export const api = {
   getBundle: (day: string) => getJson<BundleResponse>(`/days/${day}/bundle`),
   /** GET /days/{day}/summary — just the derived summary block. */
   getSummary: (day: string) => getJson<Summary>(`/days/${day}/summary`),
+  /** GET /food-types — the food catalog, ordered food_type, food_name. */
+  getFoodTypes: () => getJson<FoodTypeDTO[]>('/food-types'),
+  /** GET /foods — recent food events, newest first, paged by limit/offset. */
+  getRecentFoods: (limit: number, offset: number) =>
+    getJson<FoodEventDTO[]>(`/foods?limit=${limit}&offset=${offset}`),
+  /** POST /foods — log one food event. */
+  createFood: (body: FoodCreateRequest) => postJson<FoodEventDTO>('/foods', body),
+  /** DELETE /foods/{id} — remove one food event. */
+  deleteFood: (id: number) => deleteJson(`/foods/${id}`),
 }

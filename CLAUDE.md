@@ -86,6 +86,13 @@ directory. Run Oura daily (cheap API) and Apple every few days (manual export).
      `GET /days/{day}/summary`. Data endpoints build bundles **on demand** via
      `build_bundle(day, session=db)` and expose the enforced
      `api/schemas.py:BundleResponse` contract in OpenAPI.
+   - `routers/foods.py` → the foods quick-entry CRUD (the first user data-entry
+     path): `GET /food-types`, `GET /foods?limit=&offset=`, `POST /foods` (201,
+     bad `food_id` → 400), `DELETE /foods/{id}` (204/404). DB helpers live in
+     `api/foods_queries.py` (session-first, reusing the `foods JOIN food_types` +
+     signed-TINYINT score cast from `bundler/queries.py`); responses reuse
+     `bundler/normalize.py:normalize_food_event` and the `FoodTypeDTO` /
+     `FoodCreateRequest` / `FoodEventDTO` schemas.
    - `__main__.py` → dev server entry point (`python -m daystar.api` /
      `daystar-api`) running uvicorn with reload driven by `DEBUG`.
 
@@ -135,9 +142,12 @@ merged into one synthetic bundle (`viewmodel/combineBundles.ts`). See
 `docs/frontend.md` for the full behavior.
 
 Structure (`frontend/src/`):
-- `api/` — `client.ts` (fetch + contract type re-exports), `queries.ts` (TanStack
-  hooks: `useDays`, `useBundle`, `useBundleWindow` (multi-day `useQueries`),
-  neighbor prefetch), `types.gen.ts` (generated).
+- `api/` — `client.ts` (fetch + contract type re-exports; `getJson`/`postJson`/
+  `deleteJson` + the `food*` methods), `queries.ts` (TanStack hooks: `useDays`,
+  `useBundle`, `useBundleWindow` (multi-day `useQueries`), neighbor prefetch;
+  foods: `useFoodTypes`/`useRecentFoods` + the `useCreateFood`/`useDeleteFood`
+  **mutations**, which invalidate `foods-recent` **and** `['bundle', …]` so the
+  timeline + chips refresh), `types.gen.ts` (generated).
 - `state/` — `viewWindow.ts` (pure, tested): view-mode + offset math
   (`windowMinutes`, `centeringOffsetMin`, `clampOffsetHours`, `effectiveAnchor`,
   `windowDates`) and the `ViewWindow` type.
@@ -162,10 +172,18 @@ Structure (`frontend/src/`):
   tree-shaken instance; a `ResizeObserver` (`hooks/useElementSize.ts`) measures the
   flex-filled chart card so the chart fills the viewport).
 - `components/` (`DayHeader` incl. 24/36/48h selector + ±offset controls + theme
-  toggle, `SummaryChips`), `hooks/` (`useDayNavigation`, `useKeyboardNav`),
-  `theme/` (`theme.ts` light/dark palettes, `ThemeProvider.tsx` + `themeContext.ts`).
+  toggle, `SummaryChips`; **foods quick-entry**: `FoodsEntry` (the full-screen
+  log form + paged recent list), `FoodCombobox` (searchable, from-scratch picker
+  with keyboard nav), `RecentFoodsList`), `hooks/` (`useDayNavigation`,
+  `useKeyboardNav`), `theme/` (`theme.ts` light/dark palettes, `ThemeProvider.tsx`
+  + `themeContext.ts`).
+- `viewmodel/foods.ts` — the tested foods helpers (`nowDateTime`, `toStartTs`,
+  `filterFoodTypes` sort+substring, `truncateDetails`, `resetFormKeepingDateTime`,
+  `initialFormState`).
 - `App.tsx` owns the view state: zoom selection, view mode (persisted to
-  `localStorage['daystar-viewmode']`), and offset (reset to 0 on day change).
+  `localStorage['daystar-viewmode']`), offset (reset to 0 on day change), and
+  `showFoodsEntry` (a full-screen swap to the Foods Entry screen, mirroring the
+  zoom swap; opened by the **+ Foods** button on the `.chips-row`).
 
 Conventions: **ECharts can't read CSS variables**, so color is a single TS source
 of truth in `theme/theme.ts` (handed to the chart) mirrored by a `data-theme` CSS
