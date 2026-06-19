@@ -130,13 +130,7 @@ CREATE TABLE IF NOT EXISTS workouts (
 
 -- ============================================================================
 -- PER-SOURCE DAILY METRICS
--- The old monolithic daily_metrics table is split into per-source tables
--- (oura_metrics, apple_metrics) plus a cross-source derived_metrics table for
--- the second-pass stats. This DROP is transitional and can be removed once
--- every database has been migrated off daily_metrics.
 -- ============================================================================
-DROP TABLE IF EXISTS daily_metrics;
-
 CREATE TABLE IF NOT EXISTS oura_metrics (
     day DATE PRIMARY KEY,
 
@@ -250,7 +244,7 @@ CREATE TABLE IF NOT EXISTS daily_hr_samples (
 );
 
 -- ============================================================================
--- STRESS SAMPLES (3rd data source: OCR'd Oura "Daytime Stress" screenshots)
+-- STRESS SAMPLES (3rd data source: Extracted Oura "Daytime Stress" screenshots)
 -- 15-minute stress zones are not exposed by the Oura API, so they are scraped
 -- from app screenshots into backend/stresscharts/stress_zones_YYYY-MM-DD.csv and
 -- imported here. A single chart spans the 04:00 boundary, so each point is
@@ -286,14 +280,12 @@ CREATE TABLE IF NOT EXISTS stress_samples (
 -- NOTES TABLE
 -- Stores the actual note content with automatic timestamps
 -- ============================================================================
-
-CREATE TABLE IF NOT EXISTS notes (
+CREATE TABLE IF NOT EXISTS note_content (
     -- Primary key, auto-incremented
     id INT AUTO_INCREMENT PRIMARY KEY,
     
     -- Note content (max 240 characters)
-    -- VARCHAR chosen over TEXT for better performance on short content
-    note VARCHAR(240) NOT NULL,
+    content VARCHAR(240) NOT NULL,
     
     -- Timestamp when note was created
     -- Automatically set to current time on INSERT
@@ -307,9 +299,8 @@ CREATE TABLE IF NOT EXISTS notes (
 
 -- ============================================================================
 -- DAILY_NOTES TABLE
--- Associates notes with specific dates, times, and categorization types
+-- Associates notes with specific dates and categorization types
 -- ============================================================================
-
 CREATE TABLE IF NOT EXISTS daily_notes (
     id INT AUTO_INCREMENT PRIMARY KEY,
 
@@ -326,25 +317,24 @@ CREATE TABLE IF NOT EXISTS daily_notes (
     --   1 = Week (weekly note)
     --   2 = Month (monthly note)
     --   3 = Year (yearly note)
-    type TINYINT NOT NULL,
+    note_type TINYINT NOT NULL,
 
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
     
-    FOREIGN KEY (note_id) REFERENCES notes(id),
+    FOREIGN KEY (note_id) REFERENCES note_content(id),
 
     -- Indexes for fast filtering and joins
     INDEX idx_ts (ts),
     INDEX idx_note_id (note_id),
-    INDEX idx_type (type)
+    INDEX idx_type (note_type)
 );
 
 -- ============================================================================
 -- FOODS TABLE
 -- Catalog of food items with type, qualifiers, and health score
 -- ============================================================================
-
 CREATE TABLE IF NOT EXISTS foods (
     -- Primary key, auto-incremented
     id INT PRIMARY KEY,
@@ -352,7 +342,7 @@ CREATE TABLE IF NOT EXISTS foods (
     -- Name of the food item (e.g., "Coffee", "Bread", "Egg")
     name VARCHAR(120) NOT NULL,
 
-    -- Category/type used for sorting in UI (e.g., breakfast, veggie, out)
+    -- Category/type used for sorting in UI (e.g., breakfast, veggie)
     type VARCHAR(60) NOT NULL,
 
     -- Optional qualifiers (e.g., black, sourdough, organic)
@@ -373,7 +363,6 @@ CREATE TABLE IF NOT EXISTS foods (
 -- MEALS TABLE
 -- Log of consumed foods with timestamps, quantities, and details
 -- ============================================================================
-
 CREATE TABLE IF NOT EXISTS meals (
     id INT AUTO_INCREMENT PRIMARY KEY,
 
@@ -415,7 +404,6 @@ CREATE TABLE IF NOT EXISTS work_sessions (
 
     -- Domain fields
     type_id     INT NOT NULL,     -- domain of work (coding, writing, planning)
-    context     VARCHAR(60),      -- renderer, importer, schema, debugging, etc.
     details     VARCHAR(240),     -- long-form notes
 
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

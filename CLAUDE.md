@@ -18,13 +18,14 @@ absolute from the package root (`from daystar.core... import ...`). A
 `frontend/` and consumes the bundle API — see the **Frontend** section below and
 the standalone spec **`docs/frontend.md`**.
 
-Documentation is an essential aspect of Daystar. `docs/HANDOFF.md` should provide
-a new session with enough context to get started. It it also a record
-of accomplishments, decisions made, and 'gotchas' overcome during the current 
-session's implementation. After each milestone/stage, update this doc. At the 
-end of a session, archive `HANDOFF.md` into `docs/archive` leaving a fresh 
-`docs/HANDOFF.md` for the next session, and update `README.md` and `CLAUDE.md`
-with anything relevant added or changed.
+Documentation is an essential aspect of Daystar. At the end of each session, 
+update `README.md`, `CLAUDE.md`, and any other document that may have been
+impacted by the changes made in that session.
+
+The dev process is being switched over from one where changes were pushed  
+directly to main, to one where changes are pushed to work branches and then
+merged into main via a PR. `gh` is installed on the dev machine. Manage the 
+work branch and PR creation process for the user.
 
 ## Pipeline architecture
 
