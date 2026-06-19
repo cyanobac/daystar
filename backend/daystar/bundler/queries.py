@@ -160,7 +160,10 @@ def fetch_food_events_for_window(
             f.food_name AS food_name,
             f.food_type AS food_type,
             f.qualifiers,
-            f.score
+            -- CAST: the connector returns signed TINYINT as unsigned under the
+            -- prepared/binary protocol (this query is parameterized), so a
+            -- negative score (-1) would otherwise come back as 255.
+            CAST(f.score AS SIGNED) AS score
         FROM foods m
         JOIN food_types f ON f.id = m.food_id
         WHERE m.start_ts >= ? AND m.start_ts < ?
