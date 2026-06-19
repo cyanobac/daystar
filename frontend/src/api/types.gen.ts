@@ -84,6 +84,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/food-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Food Types
+         * @description The food catalog, ordered ``food_type, food_name`` for the picker.
+         */
+        get: operations["list_food_types_food_types_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/foods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Recent Foods
+         * @description Most recent food events first; the client pages by ``limit``/``offset``.
+         */
+        get: operations["list_recent_foods_foods_get"];
+        put?: never;
+        /**
+         * Create Food
+         * @description Log one food event; a bad ``food_id`` (FK violation) maps to 400.
+         */
+        post: operations["create_food_foods_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/foods/{food_event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Food
+         * @description Delete one food event; 404 if the id doesn't exist.
+         */
+        delete: operations["delete_food_foods__food_event_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -150,6 +214,23 @@ export interface components {
             date: string;
             sources: components["schemas"]["Sources"];
         };
+        /**
+         * FoodCreateRequest
+         * @description Request body for logging one food event against the catalog.
+         */
+        FoodCreateRequest: {
+            /**
+             * Start Ts
+             * Format: date-time
+             */
+            start_ts: string;
+            /** Food Id */
+            food_id: number;
+            /** Qty */
+            qty: number;
+            /** Details */
+            details?: string | null;
+        };
         /** FoodEventDTO */
         FoodEventDTO: {
             /** Id */
@@ -167,6 +248,25 @@ export interface components {
             };
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * FoodTypeDTO
+         * @description One catalog entry, mirroring the bundle's nested food shape.
+         *
+         *     (``food_name`` → ``name``, ``food_type`` → ``type`` — see
+         *     ``bundler/normalize.py:normalize_food_event``.)
+         */
+        FoodTypeDTO: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Qualifiers */
+            qualifiers: string | null;
+            /** Score */
+            score: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -612,6 +712,120 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Summary"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_food_types_food_types_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodTypeDTO"][];
+                };
+            };
+        };
+    };
+    list_recent_foods_foods_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodEventDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_food_foods_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoodCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodEventDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_food_foods__food_event_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                food_event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -196,6 +196,10 @@ Reload is enabled when `DEBUG=true`. The server listens on `API_HOST:API_PORT`
 | `GET /days` | Index of circadian days that have data, with per-source flags. |
 | `GET /days/{date}/bundle` | The full per-day bundle, built on demand from the DB. |
 | `GET /days/{date}/summary` | Just the `summary` block (cheap overview payload). |
+| `GET /food-types` | The food catalog (`food_types`), ordered for the picker. |
+| `GET /foods?limit=&offset=` | Recent food events, newest first (the entry screen's list). |
+| `POST /foods` | Log one food event (201; bad `food_id` → 400). |
+| `DELETE /foods/{id}` | Delete one food event (204; 404 if absent). |
 | `GET /docs` · `GET /openapi.json` | Swagger UI and the OpenAPI schema. |
 
 The bundle shape is an **enforced** contract (`daystar/api/schemas.py:BundleResponse`),
@@ -212,8 +216,11 @@ curl -s localhost:8000/days/2026-02-27/bundle
 
 The web day view lives in `frontend/` (React + Vite + TypeScript + ECharts) — an
 interactive timeline with a hypnogram/HR/HRV/events lanes, dark mode by default,
-per-event hover detail, and click-to-zoom. It talks to the API through Vite's dev
-proxy (`/api/*` → `127.0.0.1:8000`), so start the backend first, then:
+per-event hover detail, and click-to-zoom. A **+ Foods** button on the chips row
+opens a full-screen **Foods Entry** screen — a searchable combobox over the food
+catalog plus Date/Time/Qty/Details inputs to quickly log meals, with a paged
+recent list (Copy/Delete). It talks to the API through Vite's dev proxy (`/api/*`
+→ `127.0.0.1:8000`), so start the backend first, then:
 
 ```bash
 cd frontend

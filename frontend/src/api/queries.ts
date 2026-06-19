@@ -1,11 +1,13 @@
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { api } from './client'
+import { api, type FoodCreateRequest } from './client'
 
 // Query-key factory keeps cache keys consistent across hooks and prefetch calls.
 export const queryKeys = {
   days: ['days'] as const,
   bundle: (day: string) => ['bundle', day] as const,
+  foodTypes: ['food-types'] as const,
+  foodsRecent: (limit: number, offset: number) => ['foods-recent', limit, offset] as const,
 }
 
 /** The day index drives navigation; it rarely changes within a session. */
@@ -63,4 +65,55 @@ export function usePrefetchBundles() {
     },
     [queryClient],
   )
+}
+
+const FOODS_PAGE_SIZE = 50
+
+/** The food catalog for the picker — static within a session. */
+export function useFoodTypes() {
+  return useQuery({
+    queryKey: queryKeys.foodTypes,
+    queryFn: api.getFoodTypes,
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+/** One page (50) of recent food events, newest first. `page` steps by 50. */
+export function useRecentFoods(page: number) {
+  const offset = page * FOODS_PAGE_SIZE
+  return useQuery({
+    queryKey: queryKeys.foodsRecent(FOODS_PAGE_SIZE, offset),
+    queryFn: () => api.getRecentFoods(FOODS_PAGE_SIZE, offset),
+  })
+}
+
+/**
+ * Invalidate every cached query touched by a food add/delete: the recent-foods
+ * pages (so the list refreshes) and the day bundles (so the timeline + chips
+ * pick up the new/removed event).
+ */
+function useInvalidateFoods() {
+  const queryClient = useQueryClient()
+  return useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['foods-recent'] })
+    queryClient.invalidateQueries({ queryKey: ['bundle'] })
+  }, [queryClient])
+}
+
+/** Log one food event, then refresh the recent list + day bundles. */
+export function useCreateFood() {
+  const invalidate = useInvalidateFoods()
+  return useMutation({
+    mutationFn: (body: FoodCreateRequest) => api.createFood(body),
+    onSuccess: invalidate,
+  })
+}
+
+/** Delete one food event, then refresh the recent list + day bundles. */
+export function useDeleteFood() {
+  const invalidate = useInvalidateFoods()
+  return useMutation({
+    mutationFn: (id: number) => api.deleteFood(id),
+    onSuccess: invalidate,
+  })
 }

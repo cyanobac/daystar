@@ -218,3 +218,291 @@
   font-size: 16px;
   font-variant-numeric: tabular-nums;
 }
+
+/* Chips row: left-justified Foods button + the existing chips. */
+.chips-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.chips-row .chips {
+  margin-top: 0;
+  flex: 1;
+}
+
+/* Foods button — styled like .offset-value, sized to the chip height. */
+.foods-btn {
+  padding: 6px 14px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.foods-btn:hover {
+  background: var(--panel-hover);
+}
+
+/* ============================ Foods Entry screen ======================== */
+.foods-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.foods-entry-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.foods-entry-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+/* Entry form: a wrapping row of labeled fields + actions. */
+.foods-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field-grow {
+  flex: 1;
+  min-width: 200px;
+}
+
+.field-qty {
+  width: 72px;
+}
+
+.field label {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.field input,
+.combobox-input {
+  padding: 7px 9px;
+  font-size: 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.foods-form-actions {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.primary-btn {
+  padding: 8px 18px;
+  font-size: 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-hover);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary-btn:hover:not(:disabled) {
+  background: var(--border);
+}
+
+.primary-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.nav-btn-wide {
+  padding: 8px 14px;
+  font-size: 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.nav-btn-wide:hover {
+  background: var(--panel-hover);
+}
+
+/* Combobox */
+.combobox {
+  position: relative;
+}
+
+.combobox-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.combobox-option {
+  padding: 6px 8px;
+  font-size: 14px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.combobox-option.highlight {
+  background: var(--panel-hover);
+}
+
+.combobox-option.selected {
+  font-weight: 600;
+}
+
+.combobox-empty {
+  padding: 6px 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Recent foods list */
+.recent-foods {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recent-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.recent-header h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.recent-paging {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.recent-page-num {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  min-width: 20px;
+  text-align: center;
+}
+
+.recent-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.recent-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.recent-row:last-child {
+  border-bottom: none;
+}
+
+.recent-date {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  width: 92px;
+}
+
+.recent-time {
+  font-variant-numeric: tabular-nums;
+  width: 44px;
+}
+
+.recent-name {
+  width: 160px;
+  font-weight: 500;
+}
+
+.recent-details {
+  flex: 1;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.link-btn.danger:hover {
+  color: var(--error);
+}
+
+.recent-empty {
+  font-size: 13px;
+  color: var(--text-muted);
+}

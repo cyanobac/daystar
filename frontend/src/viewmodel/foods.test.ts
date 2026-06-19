@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest'
+import type { FoodTypeDTO } from '../api/client'
+import {
+  COFFEE_FOOD_ID,
+  filterFoodTypes,
+  initialFormState,
+  nowDateTime,
+  resetFormKeepingDateTime,
+  toStartTs,
+  truncateDetails,
+  type FoodFormState,
+} from './foods'
+
+function ft(id: number, name: string, type: string, qualifiers: string | null = null): FoodTypeDTO {
+  return { id, name, type, qualifiers, score: 0 }
+}
+
+const CATALOG: FoodTypeDTO[] = [
+  ft(3, 'Egg', 'breakfast'),
+  ft(1, 'Coffee', 'beverage', 'black'),
+  ft(2, 'Bread', 'breakfast', 'sourdough'),
+  ft(4, 'Apple', 'veggie'),
+]
+
+describe('nowDateTime', () => {
+  it('splits a Date into zero-padded local date + HH:MM', () => {
+    expect(nowDateTime(new Date(2026, 5, 9, 8, 3))).toEqual({ date: '2026-06-09', time: '08:03' })
+  })
+})
+
+describe('toStartTs', () => {
+  it('joins date + HH:MM into a naive-local ISO with seconds', () => {
+    expect(toStartTs('2026-06-19', '08:30')).toBe('2026-06-19T08:30:00')
+  })
+
+  it('passes through a time that already has seconds', () => {
+    expect(toStartTs('2026-06-19', '08:30:15')).toBe('2026-06-19T08:30:15')
+  })
+})
+
+describe('filterFoodTypes', () => {
+  it('sorts by type then name with an empty query', () => {
+    const out = filterFoodTypes(CATALOG, '')
+    expect(out.map((f) => f.name)).toEqual(['Coffee', 'Bread', 'Egg', 'Apple'])
+  })
+
+  it('substring-filters across name, type, and qualifiers (case-insensitive)', () => {
+    expect(filterFoodTypes(CATALOG, 'sour').map((f) => f.name)).toEqual(['Bread'])
+    expect(filterFoodTypes(CATALOG, 'BREAKFAST').map((f) => f.name)).toEqual(['Bread', 'Egg'])
+    expect(filterFoodTypes(CATALOG, 'coff').map((f) => f.name)).toEqual(['Coffee'])
+  })
+
+  it('does not mutate the input list', () => {
+    const copy = [...CATALOG]
+    filterFoodTypes(CATALOG, '')
+    expect(CATALOG).toEqual(copy)
+  })
+})
+
+describe('truncateDetails', () => {
+  it('returns "" for null/undefined/empty', () => {
+    expect(truncateDetails(null)).toBe('')
+    expect(truncateDetails(undefined)).toBe('')
+    expect(truncateDetails('')).toBe('')
+  })
+
+  it('passes through short strings and ellipsizes past the max', () => {
+    expect(truncateDetails('hi')).toBe('hi')
+    expect(truncateDetails('x'.repeat(45))).toBe(`${'x'.repeat(40)}…`)
+    expect(truncateDetails('toolong', 4)).toBe('tool…')
+  })
+})
+
+describe('resetFormKeepingDateTime', () => {
+  it('resets food/qty/details to defaults but keeps date/time', () => {
+    const prev: FoodFormState = {
+      date: '2026-06-19',
+      time: '08:30',
+      foodId: 9,
+      qty: 5,
+      details: 'oatmeal',
+    }
+    expect(resetFormKeepingDateTime(prev)).toEqual({
+      date: '2026-06-19',
+      time: '08:30',
+      foodId: COFFEE_FOOD_ID,
+      qty: 2,
+      details: '',
+    })
+  })
+})
+
+describe('initialFormState', () => {
+  it('prefills now with Coffee + qty 2', () => {
+    expect(initialFormState(new Date(2026, 5, 9, 8, 3))).toEqual({
+      date: '2026-06-09',
+      time: '08:03',
+      foodId: COFFEE_FOOD_ID,
+      qty: 2,
+      details: '',
+    })
+  })
+})

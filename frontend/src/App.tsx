@@ -5,6 +5,7 @@ import { useDayNavigation } from './hooks/useDayNavigation'
 import { useKeyboardNav } from './hooks/useKeyboardNav'
 import { DayHeader } from './components/DayHeader'
 import { SummaryChips } from './components/SummaryChips'
+import { FoodsEntry } from './components/FoodsEntry'
 import { DayTimeline } from './chart/DayTimeline'
 import type { TimelineEvent } from './viewmodel/events'
 import { combineBundles } from './viewmodel/combineBundles'
@@ -42,6 +43,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode)
   const [offsetHours, setOffsetHours] = useState(0)
   const [selected, setSelected] = useState<TimelineEvent | null>(null)
+  const [showFoodsEntry, setShowFoodsEntry] = useState(false)
 
   // Persist the view mode across sessions (like the theme).
   useEffect(() => {
@@ -117,6 +119,15 @@ export default function App() {
   if (!days || days.length === 0) return <main className="app">No days with data.</main>
   if (!nav.day || !window) return <main className="app">Loading…</main>
 
+  // Full-screen Foods Entry swap (mirrors the zoom swap): replaces the day view.
+  if (showFoodsEntry) {
+    return (
+      <main className="app">
+        <FoodsEntry onClose={() => setShowFoodsEntry(false)} />
+      </main>
+    )
+  }
+
   return (
     <main className="app">
       {!zoomed && (
@@ -133,7 +144,12 @@ export default function App() {
             onOffset={(delta) => setOffsetHours((h) => clampOffsetHours(h + delta))}
             onResetOffset={() => setOffsetHours(0)}
           />
-          <SummaryChips summary={primary?.summary} isLoading={primary == null} />
+          <div className="chips-row">
+            <button className="foods-btn" onClick={() => setShowFoodsEntry(true)}>
+              + Foods
+            </button>
+            <SummaryChips summary={primary?.summary} isLoading={primary == null} />
+          </div>
         </>
       )}
       {combined ? (

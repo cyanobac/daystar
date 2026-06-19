@@ -102,6 +102,29 @@ class FoodEventDTO(PermissiveModel):
     food: dict[str, Any]
 
 
+class FoodTypeDTO(StrictModel):
+    """One catalog entry, mirroring the bundle's nested food shape.
+
+    (``food_name`` → ``name``, ``food_type`` → ``type`` — see
+    ``bundler/normalize.py:normalize_food_event``.)
+    """
+
+    id: int
+    name: str
+    type: str
+    qualifiers: str | None
+    score: int
+
+
+class FoodCreateRequest(StrictModel):
+    """Request body for logging one food event against the catalog."""
+
+    start_ts: datetime
+    food_id: int
+    qty: int
+    details: str | None = None
+
+
 class NoteDTO(PermissiveModel):
     id: int | str
     timestamp: datetime | None
