@@ -157,12 +157,12 @@ def fetch_food_events_for_window(
             m.food_id,
             m.qty,
             m.details,
-            f.name AS food_name,
-            f.type AS food_type,
+            f.food_name AS food_name,
+            f.food_type AS food_type,
             f.qualifiers,
             f.score
-        FROM meals m
-        JOIN foods f ON f.id = m.food_id
+        FROM foods m
+        JOIN food_types f ON f.id = m.food_id
         WHERE m.start_ts >= ? AND m.start_ts < ?
         ORDER BY m.start_ts
         """,
@@ -179,10 +179,10 @@ def fetch_notes_for_window(
             dn.id,
             dn.ts,
             dn.note_id,
-            dn.type AS note_type,
-            n.note
+            dn.note_type AS note_type,
+            n.content AS note
         FROM daily_notes dn
-        JOIN notes n ON n.id = dn.note_id
+        JOIN note_content n ON n.id = dn.note_id
         WHERE dn.ts >= ? AND dn.ts < ?
         ORDER BY dn.ts
         """,
@@ -199,11 +199,10 @@ def fetch_work_sessions_for_window(
             ws.id,
             ws.start_ts,
             ws.end_ts,
-            ws.context,
             ws.details,
             ws.type_id,
             wt.item AS work_type,
-            wt.description AS work_type_description
+            wt.details AS work_type_description
         FROM work_sessions ws
         JOIN work_types wt ON wt.id = ws.type_id
         WHERE ws.start_ts < ? AND (ws.end_ts IS NULL OR ws.end_ts > ?)

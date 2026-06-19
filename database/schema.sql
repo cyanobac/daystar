@@ -332,18 +332,20 @@ CREATE TABLE IF NOT EXISTS daily_notes (
 );
 
 -- ============================================================================
--- FOODS TABLE
--- Catalog of food items with type, qualifiers, and health score
+-- FOOD_TYPES TABLE
+-- Catalog of food items with type, qualifiers, and health score.
+-- Note: id is NOT auto-incremented — ids are assigned manually so that Coffee
+-- can be pinned to id = 1 (the UI special-cases it on the timeline).
 -- ============================================================================
-CREATE TABLE IF NOT EXISTS foods (
-    -- Primary key, auto-incremented
+CREATE TABLE IF NOT EXISTS food_types (
+    -- Primary key (manually assigned, Coffee = 1)
     id INT PRIMARY KEY,
 
     -- Name of the food item (e.g., "Coffee", "Bread", "Egg")
-    name VARCHAR(120) NOT NULL,
+    food_name VARCHAR(120) NOT NULL,
 
     -- Category/type used for sorting in UI (e.g., breakfast, veggie)
-    type VARCHAR(60) NOT NULL,
+    food_type VARCHAR(60) NOT NULL,
 
     -- Optional qualifiers (e.g., black, sourdough, organic)
     qualifiers VARCHAR(120) DEFAULT NULL,
@@ -360,13 +362,15 @@ CREATE TABLE IF NOT EXISTS foods (
 );
 
 -- ============================================================================
--- MEALS TABLE
--- Log of consumed foods with timestamps, quantities, and details
+-- FOODS TABLE
+-- Log of consumed foods (point events) with timestamps, quantities, details.
+-- A food is a point event: end_ts is always NULL, kept for consistency with
+-- the duration-bearing event tables (NULL end_ts == point event).
 -- ============================================================================
-CREATE TABLE IF NOT EXISTS meals (
+CREATE TABLE IF NOT EXISTS foods (
     id INT AUTO_INCREMENT PRIMARY KEY,
 
-    -- Canonical timestamps
+    -- Canonical timestamps (point event: end_ts is always NULL)
     start_ts DATETIME NOT NULL,
     end_ts   DATETIME DEFAULT NULL,
 
@@ -379,7 +383,7 @@ CREATE TABLE IF NOT EXISTS meals (
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
 
-    FOREIGN KEY (food_id) REFERENCES foods(id),
+    FOREIGN KEY (food_id) REFERENCES food_types(id),
 
     -- Indexes for fast filtering and joins
     INDEX idx_start_ts (start_ts),
@@ -389,7 +393,7 @@ CREATE TABLE IF NOT EXISTS meals (
 CREATE TABLE IF NOT EXISTS work_types (
     id          INT AUTO_INCREMENT PRIMARY KEY,
     item        VARCHAR(60) NOT NULL,
-    description VARCHAR(160),
+    details     VARCHAR(160),
     created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP
@@ -414,8 +418,7 @@ CREATE TABLE IF NOT EXISTS work_sessions (
         ON DELETE CASCADE,
 
     INDEX idx_start_ts (start_ts),
-    INDEX idx_type_id (type_id),
-    INDEX idx_context (context)
+    INDEX idx_type_id (type_id)
 );
 
 
