@@ -339,8 +339,9 @@ CREATE TABLE IF NOT EXISTS notes (
 -- can be pinned to id = 1 (the UI special-cases it on the timeline).
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS food_types (
-    -- Primary key (manually assigned, Coffee = 1)
-    id INT PRIMARY KEY,
+    -- Primary key. AUTO_INCREMENT so the user doesn't hand-maintain ids; Coffee
+    -- is seeded as id 1 (the UI special-cases it on the timeline).
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
     -- Name of the food item (e.g., "Coffee", "Bread", "Egg")
     food_name VARCHAR(120) NOT NULL,
