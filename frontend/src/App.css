@@ -219,10 +219,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Chips row: left-justified Foods button + the existing chips. */
+/* Chips row: the existing chips + a right-justified Foods button. */
 .chips-row {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 10px;
   margin-top: 16px;
 }
@@ -232,12 +232,12 @@
   flex: 1;
 }
 
-/* Foods button — styled like .offset-value, sized to the chip height. */
+/* Foods button — sized to match the header controls (e.g. "aligned"): 6px/13px. */
 .foods-btn {
-  padding: 6px 14px;
+  padding: 6px 10px;
   font-size: 13px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--panel);
   color: var(--text);
   cursor: pointer;
