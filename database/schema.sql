@@ -338,7 +338,7 @@ CREATE TABLE IF NOT EXISTS daily_notes (
 -- can be pinned to id = 1 (the UI special-cases it on the timeline).
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS food_types (
-    -- Primary key (manually assigned; Coffee = 1)
+    -- Primary key (manually assigned, Coffee = 1)
     id INT PRIMARY KEY,
 
     -- Name of the food item (e.g., "Coffee", "Bread", "Egg")
