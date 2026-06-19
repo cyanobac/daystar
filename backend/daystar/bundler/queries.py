@@ -179,10 +179,10 @@ def fetch_notes_for_window(
             dn.id,
             dn.ts,
             dn.note_id,
-            dn.type AS note_type,
-            n.note
+            dn.note_type AS note_type,
+            n.content AS note
         FROM daily_notes dn
-        JOIN notes n ON n.id = dn.note_id
+        JOIN note_content n ON n.id = dn.note_id
         WHERE dn.ts >= ? AND dn.ts < ?
         ORDER BY dn.ts
         """,
@@ -199,7 +199,6 @@ def fetch_work_sessions_for_window(
             ws.id,
             ws.start_ts,
             ws.end_ts,
-            ws.context,
             ws.details,
             ws.type_id,
             wt.item AS work_type,
