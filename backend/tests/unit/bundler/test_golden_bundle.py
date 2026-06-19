@@ -185,7 +185,6 @@ WORK_SESSIONS = [
         "id": 1,
         "start_ts": _dt(13, 0),
         "end_ts": _dt(17, 0),
-        "context": "deep",
         "details": "daystar",
         "type_id": 4,
         "work_type": "code",

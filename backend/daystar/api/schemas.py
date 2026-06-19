@@ -114,7 +114,6 @@ class WorkSessionDTO(PermissiveModel):
     id: int | str
     start: datetime | None
     end: datetime | None
-    context: str | None
     details: str | None
     work_type: dict[str, Any]
 
