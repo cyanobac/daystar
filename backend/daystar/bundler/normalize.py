@@ -136,7 +136,6 @@ def normalize_work_session(row: dict[str, Any]) -> dict[str, Any]:
         "id": row["id"],
         "start": row.get("start_ts"),
         "end": row.get("end_ts"),
-        "context": row.get("context"),
         "details": row.get("details"),
         "work_type": {
             "id": row.get("type_id"),

@@ -467,8 +467,6 @@ export interface components {
             start: string | null;
             /** End */
             end: string | null;
-            /** Context */
-            context: string | null;
             /** Details */
             details: string | null;
             /** Work Type */
