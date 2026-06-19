@@ -181,7 +181,7 @@ def fetch_notes_for_window(
             dn.note_id,
             dn.note_type AS note_type,
             n.content AS note
-        FROM daily_notes dn
+        FROM notes dn
         JOIN note_content n ON n.id = dn.note_id
         WHERE dn.ts >= ? AND dn.ts < ?
         ORDER BY dn.ts

@@ -277,8 +277,8 @@ CREATE TABLE IF NOT EXISTS stress_samples (
 );
 
 -- ============================================================================
--- NOTES TABLE
--- Stores the actual note content with automatic timestamps
+-- NOTE_CONTENT TABLE
+-- Stores the actual note body with automatic timestamps. Referenced by notes.
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS note_content (
     -- Primary key, auto-incremented
@@ -298,16 +298,17 @@ CREATE TABLE IF NOT EXISTS note_content (
 );
 
 -- ============================================================================
--- DAILY_NOTES TABLE
--- Associates notes with specific dates and categorization types
+-- NOTES TABLE
+-- Associates a note (note_content) with a point in time and a period type
+-- (day / week / month / year). The note body lives in note_content.
 -- ============================================================================
-CREATE TABLE IF NOT EXISTS daily_notes (
+CREATE TABLE IF NOT EXISTS notes (
     id INT AUTO_INCREMENT PRIMARY KEY,
 
     -- Canonical timestamp for the note
     ts DATETIME NOT NULL,
 
-    -- Foreign key to the notes table
+    -- Foreign key to the note body in note_content
     note_id INT NOT NULL,
     
     -- Note type/category (required)
