@@ -32,15 +32,59 @@ DEFAULT_SCHEMA_PATH = os.path.abspath(
 def split_statements(sql_text: str) -> list[str]:
     """Split a SQL script into individual statements.
 
-    Splits on ``;`` and drops chunks that are blank or only full-line ``--``
-    comments. Inline comments (code followed by ``--``) are preserved and are
-    harmless to the server.
+    Strips ``--`` line comments and ``/* */`` block comments, then splits on
+    top-level ``;``. A single scan tracks string/identifier literals (``'``,
+    ``"``, `````), so a ``;`` or ``--`` *inside* a literal does not split or
+    truncate a statement, and a ``;`` inside a comment is simply gone. Blank
+    chunks are dropped.
     """
-    statements = []
-    for chunk in sql_text.split(";"):
-        lines = [ln for ln in chunk.splitlines() if ln.strip() and not ln.strip().startswith("--")]
-        if lines:
-            statements.append("\n".join(lines).strip())
+    statements: list[str] = []
+    buf: list[str] = []
+    quote: str | None = None  # the open quote char while inside a literal
+    i, n = 0, len(sql_text)
+
+    while i < n:
+        ch = sql_text[i]
+        nxt = sql_text[i + 1] if i + 1 < n else ""
+
+        if quote is not None:
+            buf.append(ch)
+            if ch == quote:
+                if nxt == quote:  # doubled-quote escape ('' or "")
+                    buf.append(nxt)
+                    i += 2
+                    continue
+                quote = None
+            i += 1
+            continue
+
+        if ch in ("'", '"', "`"):
+            quote = ch
+            buf.append(ch)
+        elif ch == "-" and nxt == "-":  # line comment -> skip to newline
+            while i < n and sql_text[i] != "\n":
+                i += 1
+            continue
+        elif ch == "/" and nxt == "*":  # block comment -> skip to */
+            i += 2
+            while i < n and not (sql_text[i] == "*" and sql_text[i + 1 : i + 2] == "/"):
+                i += 1
+            i += 2
+            continue
+        elif ch == ";":  # statement boundary
+            stmt = "".join(buf).strip()
+            if stmt:
+                statements.append(stmt)
+            buf = []
+            i += 1
+            continue
+        else:
+            buf.append(ch)
+        i += 1
+
+    tail = "".join(buf).strip()
+    if tail:
+        statements.append(tail)
     return statements
 
 
