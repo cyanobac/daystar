@@ -33,6 +33,8 @@ daystar-import-stress = "daystar.importer.stress:main"
 daystar-build-bundle = "daystar.bundler.build:main"
 daystar-apply-schema = "daystar.tools.apply_schema:main"
 daystar-dump-openapi = "daystar.tools.dump_openapi:main"
+daystar-backup-custom-tables = "daystar.tools.backup_custom_tables:main"
+daystar-restore-custom-tables = "daystar.tools.restore_custom_tables:main"
 daystar-api = "daystar.api.__main__:main"
 
 [tool.setuptools.packages.find]

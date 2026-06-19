@@ -14,6 +14,9 @@ BUNDLES_ROOT = os.path.join(_BACKEND_DIR, "bundles")
 # OCR'd Oura "Daytime Stress" screenshot CSVs (3rd, ad-hoc data source).
 STRESSCHARTS_ROOT = os.path.join(_BACKEND_DIR, "stresscharts")
 
+# JSON backups of the user-entered custom tables (food/work/notes).
+BACKUPS_ROOT = os.path.join(_BACKEND_DIR, "backups")
+
 
 def assemblies_dir(source: str) -> str:
     """Absolute path to the assembly dir for a source, e.g. backend/assemblies/oura."""
@@ -28,3 +31,8 @@ def bundles_dir() -> str:
 def stresscharts_dir() -> str:
     """Absolute path to backend/stresscharts/ (OCR'd stress CSVs)."""
     return STRESSCHARTS_ROOT
+
+
+def backups_dir() -> str:
+    """Absolute path to backend/backups/ (custom-table JSON backups)."""
+    return BACKUPS_ROOT

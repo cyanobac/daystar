@@ -166,7 +166,17 @@ Each stage also has a console-script equivalent installed by `pip install -e`:
 `daystar-import-apple`, `daystar-import-stress`, `daystar-build-bundle`,
 `daystar-apply-schema`.
 
-Data/artifact directories (`backend/{assemblies,bundles,workouts,stresscharts}/`)
+The user-entered custom tables (food/work/notes) can be dumped and reloaded as
+JSON with `daystar-backup-custom-tables` and
+`daystar-restore-custom-tables <file> [--clear]` (backups land in
+`backend/backups/`):
+
+```bash
+python -m daystar.tools.backup_custom_tables
+python -m daystar.tools.restore_custom_tables backups/custom_tables_seed.json --clear
+```
+
+Data/artifact directories (`backend/{assemblies,bundles,workouts,stresscharts,backups}/`)
 are gitignored.
 
 ## Running the API

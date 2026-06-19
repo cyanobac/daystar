@@ -237,9 +237,19 @@ npm run gen:types      # regenerate src/api/types.gen.ts from the live /openapi.
 Dependencies and console-script entry points (`daystar-assemble-oura`,
 `daystar-assemble-apple`, `daystar-import-oura`, `daystar-import-apple`,
 `daystar-import-stress`, `daystar-build-bundle`, `daystar-apply-schema`,
-`daystar-dump-openapi`, `daystar-api`) are
+`daystar-dump-openapi`, `daystar-backup-custom-tables`,
+`daystar-restore-custom-tables`, `daystar-api`) are
 declared in `backend/pyproject.toml`; `requirements.txt` is a legacy pinned
 freeze.
+
+`daystar.tools.backup_custom_tables` / `restore_custom_tables` dump and reload
+the **user-entered custom tables** (food_types, work_types, note_content, foods,
+work_sessions, notes — the sources with no assembler/importer) to/from JSON in
+the gitignored `backend/backups/`. They share `tools/_custom_tables.py:TABLES`
+(parent-before-child insert order); restore runs in one `transaction()` and
+parses ISO timestamps back to datetimes. `food_types.id` is **AUTO_INCREMENT**
+(Coffee seeded as id 1, special-cased by the UI); the user no longer hand-assigns
+food ids.
 
 `daystar.tools.dump_openapi` prints the FastAPI OpenAPI schema to stdout by
 calling `app.openapi()` in-process — **no server, no DB** (the pool stays lazy).
