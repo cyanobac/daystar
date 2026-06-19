@@ -69,6 +69,24 @@ export function resetFormKeepingDateTime(prev: FoodFormState): FoodFormState {
   return { ...prev, foodId: COFFEE_FOOD_ID, qty: 2, details: '' }
 }
 
+/**
+ * Fill the form from a copied food row. By default the timestamp is refreshed to
+ * now; but when the user has already changed the date/time away from the
+ * auto-prefilled now (`keepDateTime: true`), preserve their chosen time. This
+ * keeps "log past coffee, then Copy its companion smoothie at the same past
+ * time" a two-click flow instead of forcing the date/time to be re-entered.
+ */
+export function copyIntoForm(
+  prev: FoodFormState,
+  copied: { foodId: number; qty: number; details: string },
+  opts: { keepDateTime: boolean; now?: Date },
+): FoodFormState {
+  const { date, time } = opts.keepDateTime
+    ? { date: prev.date, time: prev.time }
+    : nowDateTime(opts.now)
+  return { date, time, foodId: copied.foodId, qty: copied.qty, details: copied.details }
+}
+
 /** A fresh, empty form prefilled to `now` (Coffee, qty 2). */
 export function initialFormState(now: Date = new Date()): FoodFormState {
   const { date, time } = nowDateTime(now)

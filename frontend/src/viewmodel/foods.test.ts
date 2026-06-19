@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { FoodTypeDTO } from '../api/client'
 import {
   COFFEE_FOOD_ID,
+  copyIntoForm,
   filterFoodTypes,
   initialFormState,
   nowDateTime,
@@ -86,6 +87,45 @@ describe('resetFormKeepingDateTime', () => {
       foodId: COFFEE_FOOD_ID,
       qty: 2,
       details: '',
+    })
+  })
+})
+
+describe('copyIntoForm', () => {
+  const prev: FoodFormState = {
+    date: '2026-06-19',
+    time: '08:00',
+    foodId: COFFEE_FOOD_ID,
+    qty: 2,
+    details: 'black',
+  }
+  const copied = { foodId: 9, qty: 1, details: 'power smoothie' }
+
+  it('refreshes date/time to now when not dirty (pristine timestamp)', () => {
+    const out = copyIntoForm(prev, copied, {
+      keepDateTime: false,
+      now: new Date(2026, 5, 19, 11, 5),
+    })
+    expect(out).toEqual({
+      date: '2026-06-19',
+      time: '11:05',
+      foodId: 9,
+      qty: 1,
+      details: 'power smoothie',
+    })
+  })
+
+  it('preserves the user-chosen date/time when dirty', () => {
+    const out = copyIntoForm(prev, copied, {
+      keepDateTime: true,
+      now: new Date(2026, 5, 19, 11, 5),
+    })
+    expect(out).toEqual({
+      date: '2026-06-19',
+      time: '08:00',
+      foodId: 9,
+      qty: 1,
+      details: 'power smoothie',
     })
   })
 })

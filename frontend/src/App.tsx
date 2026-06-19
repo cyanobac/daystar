@@ -145,10 +145,10 @@ export default function App() {
             onResetOffset={() => setOffsetHours(0)}
           />
           <div className="chips-row">
+            <SummaryChips summary={primary?.summary} isLoading={primary == null} />
             <button className="foods-btn" onClick={() => setShowFoodsEntry(true)}>
               + Foods
             </button>
-            <SummaryChips summary={primary?.summary} isLoading={primary == null} />
           </div>
         </>
       )}

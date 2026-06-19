@@ -333,4 +333,6 @@ All settings come from `.env` at the repo root (loaded once by
   and interactions (hover detail, click-to-zoom).
 - **API notes** — [Oura](docs/api-notes/oura.md) (sleep-day rule, naps, exclusive
   `end_date`) and [Apple Health](docs/api-notes/apple-health.md).
-- **[`docs/HANDOFF.md`](docs/HANDOFF.md)** — current status and what's next.
+- **[`docs/archive/`](docs/archive)** — dated session handoff snapshots (status +
+  what's next at each point); a fresh `docs/HANDOFF.md` is added at the root when a
+  session needs to hand off mid-stream.

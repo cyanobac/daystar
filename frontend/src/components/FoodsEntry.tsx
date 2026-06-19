@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { FoodEventDTO } from '../api/client'
 import { useCreateFood, useDeleteFood, useFoodTypes, useRecentFoods } from '../api/queries'
 import {
+  copyIntoForm,
   initialFormState,
-  nowDateTime,
   resetFormKeepingDateTime,
   toStartTs,
   type FoodFormState,
@@ -31,8 +31,17 @@ export function FoodsEntry({ onClose }: FoodsEntryProps) {
   const deleteFood = useDeleteFood()
 
   const [form, setForm] = useState<FoodFormState>(() => initialFormState())
+  // Whether the user has manually changed the date/time away from the
+  // auto-prefilled now. Drives whether Copy refreshes the timestamp to now or
+  // preserves the chosen (e.g. past) time.
+  const [dateTimeDirty, setDateTimeDirty] = useState(false)
 
   function patch(p: Partial<FoodFormState>) {
+    setForm((f) => ({ ...f, ...p }))
+  }
+
+  function patchDateTime(p: Partial<Pick<FoodFormState, 'date' | 'time'>>) {
+    setDateTimeDirty(true)
     setForm((f) => ({ ...f, ...p }))
   }
 
@@ -50,15 +59,20 @@ export function FoodsEntry({ onClose }: FoodsEntryProps) {
   }
 
   function onCopy(food: FoodEventDTO) {
-    const now = nowDateTime()
     const id = typeof food.food?.id === 'number' ? food.food.id : form.foodId
-    setForm({
-      date: now.date,
-      time: now.time,
-      foodId: id,
-      qty: typeof food.qty === 'number' ? food.qty : 1,
-      details: food.details ?? '',
-    })
+    setForm((f) =>
+      copyIntoForm(
+        f,
+        {
+          foodId: id,
+          qty: typeof food.qty === 'number' ? food.qty : 1,
+          details: food.details ?? '',
+        },
+        { keepDateTime: dateTimeDirty },
+      ),
+    )
+    // dirty stays as-is: a preserved (dirty) time is still user-chosen; a
+    // refreshed (pristine) time is a fresh now, i.e. still pristine.
   }
 
   function onDelete(food: FoodEventDTO) {
@@ -86,7 +100,7 @@ export function FoodsEntry({ onClose }: FoodsEntryProps) {
             id="food-date"
             type="date"
             value={form.date}
-            onChange={(e) => patch({ date: e.target.value })}
+            onChange={(e) => patchDateTime({ date: e.target.value })}
           />
         </div>
         <div className="field">
@@ -95,7 +109,7 @@ export function FoodsEntry({ onClose }: FoodsEntryProps) {
             id="food-time"
             type="time"
             value={form.time}
-            onChange={(e) => patch({ time: e.target.value })}
+            onChange={(e) => patchDateTime({ time: e.target.value })}
           />
         </div>
         <div className="field field-grow">
