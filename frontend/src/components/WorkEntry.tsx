@@ -249,7 +249,7 @@ function WorkEntryForm({ initial, onClose }: WorkEntryFormProps) {
             onChange={(typeId) => patch({ typeId })}
           />
         </div>
-        <div className="field field-grow">
+        <div className="field field-full">
           <label htmlFor="work-details">Details</label>
           <input
             id="work-details"

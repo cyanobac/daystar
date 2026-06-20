@@ -309,6 +309,11 @@
   width: 72px;
 }
 
+/* Forces the field onto its own full-width row of the wrapping entry form. */
+.field-full {
+  flex: 1 1 100%;
+}
+
 .field label {
   font-size: 10px;
   color: var(--text-muted);
