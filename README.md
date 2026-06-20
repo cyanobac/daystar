@@ -203,6 +203,7 @@ Reload is enabled when `DEBUG=true`. The server listens on `API_HOST:API_PORT`
 | `DELETE /foods/{id}` | Delete one food event (204; 404 if absent). |
 | `GET /work-types` | The work catalog (`work_types`), ordered by item. |
 | `GET /work-sessions?limit=&offset=` | Recent work sessions, newest first (the entry screen's list). |
+| `GET /work-sessions/open` | The currently-open session (`end_ts` NULL), or `null` — the entry screen prefills it to complete. |
 | `POST /work-sessions` | Log one work session (201; bad `type_id` → 400). |
 | `PUT /work-sessions/{id}` | Replace one work session's fields (200; 404 if absent, 400 on bad `type_id`). |
 | `DELETE /work-sessions/{id}` | Delete one work session (204; 404 if absent). |
@@ -227,7 +228,10 @@ chips row open full-screen **entry screens** — a searchable combobox over the
 relevant catalog plus quick-entry fields (Foods: Date/Time/Qty/Details; Work:
 Date/Start/End/type/Details, where a blank End is an open session and an end
 before the start crosses midnight) and a paged recent list whose rows can be
-**Edit**ed (loads into the form, Submit→Update), **Delete**d, or **Copy**ed. It
+**Edit**ed (loads into the form, Submit→Update), **Delete**d, or **Copy**ed.
+Leaving Work's End blank logs an **open** session; reopening the Work screen
+auto-loads that open session with End set to *now*, so one **Update** completes
+it (a clock-in / clock-out flow). It
 talks to the API through Vite's dev proxy (`/api/*`
 → `127.0.0.1:8000`), so start the backend first, then:
 

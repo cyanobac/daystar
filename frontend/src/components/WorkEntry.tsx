@@ -3,17 +3,21 @@ import type { WorkSessionDTO } from '../api/client'
 import {
   useCreateWorkSession,
   useDeleteWorkSession,
+  useOpenWorkSession,
   useRecentWorkSessions,
   useUpdateWorkSession,
   useWorkTypes,
 } from '../api/queries'
 import {
   copyIntoWorkForm,
+  DEFAULT_WORK_TYPE_ID,
   editWorkFormFromSession,
   initialWorkFormState,
   resetWorkFormKeepingDateRange,
   toStartEndTs,
+  workEntryInit,
   workFormsEqual,
+  type WorkEntryInit,
   type WorkFormState,
 } from '../viewmodel/work'
 import { WorkTypeCombobox } from './WorkTypeCombobox'
@@ -26,13 +30,64 @@ interface WorkEntryProps {
 }
 
 /**
- * The Work quick-entry screen (mirror of FoodsEntry): a log-against-the-catalog
- * form (Date + Start + End + type + details) plus a paged recent list. Submit
- * keeps the date/times for fast multi-entry; Copy fills type/details and resets
- * the times to now (unless changed); Edit loads a row, Submit→Update. Mutations
- * invalidate the day bundles (for when work is rendered on the day view).
+ * Outer Work Entry screen: resolves the currently-open session first so the form
+ * can mount with its initial state already decided (an open session prefills as
+ * an edit-to-complete; otherwise a fresh add-mode form). Gating here keeps the
+ * inner form's `useState` initializers pure — no set-state-in-effect.
  */
 export function WorkEntry({ onClose }: WorkEntryProps) {
+  const openQuery = useOpenWorkSession()
+
+  if (openQuery.isPending) {
+    return (
+      <div className="entry-screen">
+        <EntryHeader onClose={onClose} />
+        <p className="recent-empty">Loading…</p>
+      </div>
+    )
+  }
+
+  const open = openQuery.data
+  const init = workEntryInit(
+    open && typeof open.id === 'number'
+      ? {
+          id: open.id,
+          start: open.start,
+          end: open.end,
+          typeId:
+            typeof open.work_type?.id === 'number' ? open.work_type.id : DEFAULT_WORK_TYPE_ID,
+          details: open.details ?? '',
+        }
+      : null,
+  )
+  return <WorkEntryForm initial={init} onClose={onClose} />
+}
+
+function EntryHeader({ onClose }: { onClose: () => void }) {
+  return (
+    <header className="entry-header">
+      <button className="nav-btn" onClick={onClose} aria-label="Back to day view">
+        ←
+      </button>
+      <h1>Work Entry</h1>
+    </header>
+  )
+}
+
+interface WorkEntryFormProps {
+  initial: WorkEntryInit
+  onClose: () => void
+}
+
+/**
+ * The Work quick-entry form (mirror of FoodsEntry): a log-against-the-catalog
+ * form (Date + Start + End + type + details) plus a paged recent list. Submit
+ * keeps the date/times for fast multi-entry; Copy fills type/details and resets
+ * the times to now (unless changed); Edit loads a row, Submit→Update. When the
+ * screen opens with an in-progress (open) session, `initial` prefills it as an
+ * edit with End=now so a single Update completes it.
+ */
+function WorkEntryForm({ initial, onClose }: WorkEntryFormProps) {
   const { data: workTypes = [] } = useWorkTypes()
   const [page, setPage] = useState(0)
   const { data: recent = [], isLoading: recentLoading } = useRecentWorkSessions(page)
@@ -40,14 +95,17 @@ export function WorkEntry({ onClose }: WorkEntryProps) {
   const updateWork = useUpdateWorkSession()
   const deleteWork = useDeleteWorkSession()
 
-  const [form, setForm] = useState<WorkFormState>(() => initialWorkFormState())
+  const [form, setForm] = useState<WorkFormState>(() => initial.form)
   // Whether the user has manually changed the date/times away from the
   // auto-prefilled now. Drives whether Copy refreshes the span to now.
-  const [dateRangeDirty, setDateRangeDirty] = useState(false)
+  const [dateRangeDirty, setDateRangeDirty] = useState(initial.dateRangeDirty)
   // Edit mode: the id of the row being edited (null = add mode) plus the form
   // values it was loaded with, so Update stays disabled until something changes.
-  const [editingId, setEditingId] = useState<number | null>(null)
-  const [editBaseline, setEditBaseline] = useState<WorkFormState | null>(null)
+  const [editingId, setEditingId] = useState<number | null>(initial.editingId)
+  const [editBaseline, setEditBaseline] = useState<WorkFormState | null>(initial.editBaseline)
+  // The open session auto-loaded on entry (for the resume hint); cleared once the
+  // user moves off it.
+  const [resumedOpenId] = useState(initial.editingId)
 
   // The catalog isn't pinned, so fall back to the first entry if the form's
   // default type isn't present (keeps the picker valid without an effect).
@@ -142,15 +200,18 @@ export function WorkEntry({ onClose }: WorkEntryProps) {
   // Update is disabled until the form differs from the row it was loaded with.
   const noEditChanges = editing && editBaseline != null && workFormsEqual(form, editBaseline)
   const submitDisabled = editing ? noEditChanges || updateWork.isPending : createWork.isPending
+  // Show the resume hint while still editing the open session we auto-loaded.
+  const resumingOpen = editing && editingId === resumedOpenId
 
   return (
     <div className="entry-screen">
-      <header className="entry-header">
-        <button className="nav-btn" onClick={onClose} aria-label="Back to day view">
-          ←
-        </button>
-        <h1>Work Entry</h1>
-      </header>
+      <EntryHeader onClose={onClose} />
+
+      {resumingOpen && (
+        <p className="entry-hint">
+          Resuming an open session — End is set to now. Review and Update to complete it.
+        </p>
+      )}
 
       <form className="entry-form" onSubmit={onSubmit}>
         <div className="field">

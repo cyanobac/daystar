@@ -58,6 +58,18 @@ def fetch_work_session_by_id(session: DbSession, work_session_id: int) -> dict[s
     )
 
 
+def fetch_open_work_session(session: DbSession) -> dict[str, Any] | None:
+    """The currently-open work session (``end_ts IS NULL``), or ``None``.
+
+    There should be at most one open session (the user never logs two in
+    parallel); the most-recently-started wins if that ever isn't true.
+    """
+    return session.query(
+        f"{_WORK_SESSION_SELECT} WHERE ws.end_ts IS NULL ORDER BY ws.start_ts DESC LIMIT 1",
+        fetch="one",
+    )
+
+
 def insert_work_session(
     session: DbSession,
     start_ts: datetime,

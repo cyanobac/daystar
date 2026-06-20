@@ -72,6 +72,41 @@ def test_list_recent_work_sessions_returns_sessions(client, app, monkeypatch):
     }
 
 
+def test_get_open_work_session_returns_the_open_one(client, app, monkeypatch):
+    _override_db(app)
+    monkeypatch.setattr(
+        work_router.work_queries,
+        "fetch_open_work_session",
+        lambda db: {
+            "id": 9,
+            "start_ts": datetime(2026, 6, 19, 18, 0),
+            "end_ts": None,
+            "details": "in progress",
+            "type_id": 1,
+            "work_type": "daystar",
+            "work_type_description": None,
+        },
+    )
+
+    response = client.get("/work-sessions/open")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == 9
+    assert body["end"] is None
+    assert body["work_type"]["name"] == "daystar"
+
+
+def test_get_open_work_session_returns_null_when_none(client, app, monkeypatch):
+    _override_db(app)
+    monkeypatch.setattr(work_router.work_queries, "fetch_open_work_session", lambda db: None)
+
+    response = client.get("/work-sessions/open")
+
+    assert response.status_code == 200
+    assert response.json() is None
+
+
 def test_create_work_session_returns_201(client, app, monkeypatch):
     _override_db(app)
     monkeypatch.setattr(work_router.work_queries, "insert_work_session", lambda db, *a, **k: 42)
@@ -289,6 +324,31 @@ def test_work_sessions_crud_round_trip(_db_ready, client, app):
         )
         assert update_response.status_code == 200
         assert update_response.json()["details"] == "edited"
+
+        # open-session flow: create one with no end, then GET /open sees it
+        open_response = client.post(
+            "/work-sessions",
+            json={"start_ts": "2099-06-03T09:00:00", "type_id": type_id},
+        )
+        assert open_response.status_code == 201
+        open_id = open_response.json()["id"]
+        assert open_response.json()["end"] is None
+
+        get_open = client.get("/work-sessions/open")
+        assert get_open.status_code == 200
+        assert get_open.json() is not None
+        assert get_open.json()["id"] == open_id
+
+        # completing it (set an end) clears the open session
+        client.put(
+            f"/work-sessions/{open_id}",
+            json={
+                "start_ts": "2099-06-03T09:00:00",
+                "end_ts": "2099-06-03T10:00:00",
+                "type_id": type_id,
+            },
+        )
+        client.delete(f"/work-sessions/{open_id}")
 
         # delete
         delete_response = client.delete(f"/work-sessions/{created_id}")
