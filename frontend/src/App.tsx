@@ -7,6 +7,7 @@ import { DayHeader } from './components/DayHeader'
 import { SummaryChips } from './components/SummaryChips'
 import { FoodsEntry } from './components/FoodsEntry'
 import { WorkEntry } from './components/WorkEntry'
+import { NotesEntry } from './components/NotesEntry'
 import { DayTimeline } from './chart/DayTimeline'
 import type { TimelineEvent } from './viewmodel/events'
 import { combineBundles } from './viewmodel/combineBundles'
@@ -46,6 +47,7 @@ export default function App() {
   const [selected, setSelected] = useState<TimelineEvent | null>(null)
   const [showFoodsEntry, setShowFoodsEntry] = useState(false)
   const [showWorkEntry, setShowWorkEntry] = useState(false)
+  const [showNotesEntry, setShowNotesEntry] = useState(false)
 
   // Persist the view mode across sessions (like the theme).
   useEffect(() => {
@@ -136,6 +138,13 @@ export default function App() {
       </main>
     )
   }
+  if (showNotesEntry) {
+    return (
+      <main className="app">
+        <NotesEntry onClose={() => setShowNotesEntry(false)} />
+      </main>
+    )
+  }
 
   return (
     <main className="app">
@@ -160,6 +169,9 @@ export default function App() {
             </button>
             <button className="entry-btn" onClick={() => setShowWorkEntry(true)}>
               + Work
+            </button>
+            <button className="entry-btn" onClick={() => setShowNotesEntry(true)}>
+              + Note
             </button>
           </div>
         </>

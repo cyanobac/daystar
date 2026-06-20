@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from daystar.api.errors import mariadb_connection_error_handler
-from daystar.api.routers import days, foods, health, work
+from daystar.api.routers import days, foods, health, notes, work
 from daystar.api.version import app_version
 from daystar.config import settings
 from daystar.core.logging_setup import configure_logging
@@ -42,6 +42,7 @@ def create_app() -> FastAPI:
     app.include_router(days.router)
     app.include_router(foods.router)
     app.include_router(work.router)
+    app.include_router(notes.router)
     return app
 
 

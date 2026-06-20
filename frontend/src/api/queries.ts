@@ -1,6 +1,11 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { api, type FoodCreateRequest, type WorkCreateRequest } from './client'
+import {
+  api,
+  type FoodCreateRequest,
+  type NoteCreateRequest,
+  type WorkCreateRequest,
+} from './client'
 
 // Query-key factory keeps cache keys consistent across hooks and prefetch calls.
 export const queryKeys = {
@@ -11,6 +16,7 @@ export const queryKeys = {
   workTypes: ['work-types'] as const,
   workRecent: (limit: number, offset: number) => ['work-recent', limit, offset] as const,
   workOpen: ['work-open'] as const,
+  notesRecent: (limit: number, offset: number) => ['notes-recent', limit, offset] as const,
 }
 
 /** The day index drives navigation; it rarely changes within a session. */
@@ -203,6 +209,58 @@ export function useDeleteWorkSession() {
   const invalidate = useInvalidateWork()
   return useMutation({
     mutationFn: (id: number) => api.deleteWorkSession(id),
+    onSuccess: invalidate,
+  })
+}
+
+const NOTES_PAGE_SIZE = 50
+
+/** One page (50) of recent notes, newest first. `page` steps by 50. */
+export function useRecentNotes(page: number) {
+  const offset = page * NOTES_PAGE_SIZE
+  return useQuery({
+    queryKey: queryKeys.notesRecent(NOTES_PAGE_SIZE, offset),
+    queryFn: () => api.getRecentNotes(NOTES_PAGE_SIZE, offset),
+  })
+}
+
+/**
+ * Invalidate every cached query touched by a note add/update/delete: the
+ * recent-notes pages (so the list refreshes) and the day bundles (so the day
+ * view picks up the change once notes are rendered there).
+ */
+function useInvalidateNotes() {
+  const queryClient = useQueryClient()
+  return useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['notes-recent'] })
+    queryClient.invalidateQueries({ queryKey: ['bundle'] })
+  }, [queryClient])
+}
+
+/** Log one note, then refresh the recent list + day bundles. */
+export function useCreateNote() {
+  const invalidate = useInvalidateNotes()
+  return useMutation({
+    mutationFn: (body: NoteCreateRequest) => api.createNote(body),
+    onSuccess: invalidate,
+  })
+}
+
+/** Update one note in place, then refresh the recent list + day bundles. */
+export function useUpdateNote() {
+  const invalidate = useInvalidateNotes()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: NoteCreateRequest }) =>
+      api.updateNote(id, body),
+    onSuccess: invalidate,
+  })
+}
+
+/** Delete one note, then refresh the recent list + day bundles. */
+export function useDeleteNote() {
+  const invalidate = useInvalidateNotes()
+  return useMutation({
+    mutationFn: (id: number) => api.deleteNote(id),
     onSuccess: invalidate,
   })
 }

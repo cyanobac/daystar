@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 type Scalar = int | float
 type SeriesItem = int | float | None
@@ -156,6 +156,19 @@ class NoteDTO(PermissiveModel):
     note_id: int | str | None
     note_type: str | None
     text: str | None
+
+
+class NoteCreateRequest(StrictModel):
+    """Request body for logging one note.
+
+    ``note_type`` is the period label (mapped to the stored TINYINT by the
+    router); ``content`` is the note body (``note_content.content`` is a
+    ``VARCHAR(240)``).
+    """
+
+    ts: datetime
+    note_type: Literal["day", "week", "month", "year"]
+    content: str = Field(min_length=1, max_length=240)
 
 
 class WorkSessionDTO(PermissiveModel):

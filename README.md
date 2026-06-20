@@ -207,6 +207,10 @@ Reload is enabled when `DEBUG=true`. The server listens on `API_HOST:API_PORT`
 | `POST /work-sessions` | Log one work session (201; bad `type_id` → 400). |
 | `PUT /work-sessions/{id}` | Replace one work session's fields (200; 404 if absent, 400 on bad `type_id`). |
 | `DELETE /work-sessions/{id}` | Delete one work session (204; 404 if absent). |
+| `GET /notes?limit=&offset=` | Recent notes, newest first (the entry screen's list). |
+| `POST /notes` | Log one note — body + period type (201; bad `note_type`/over-length `content` → 422). |
+| `PUT /notes/{id}` | Replace one note's body + fields (200; 404 if absent). |
+| `DELETE /notes/{id}` | Delete one note and its owned body row (204; 404 if absent). |
 | `GET /docs` · `GET /openapi.json` | Swagger UI and the OpenAPI schema. |
 
 The bundle shape is an **enforced** contract (`daystar/api/schemas.py:BundleResponse`),
@@ -223,12 +227,14 @@ curl -s localhost:8000/days/2026-02-27/bundle
 
 The web day view lives in `frontend/` (React + Vite + TypeScript + ECharts) — an
 interactive timeline with a hypnogram/HR/HRV/events lanes, dark mode by default,
-per-event hover detail, and click-to-zoom. **+ Foods** / **+ Work** buttons on the
-chips row open full-screen **entry screens** — a searchable combobox over the
-relevant catalog plus quick-entry fields (Foods: Date/Time/Qty/Details; Work:
+per-event hover detail, and click-to-zoom. **+ Foods** / **+ Work** / **+ Note**
+buttons on the chips row open full-screen **entry screens** — quick-entry fields
+plus a paged recent list whose rows can be **Edit**ed (loads into the form,
+Submit→Update), **Delete**d, or **Copy**ed. Foods/Work pick from a searchable
+combobox over the relevant catalog (Foods: Date/Time/Qty/Details; Work:
 Date/Start/End/type/Details, where a blank End is an open session and an end
-before the start crosses midnight) and a paged recent list whose rows can be
-**Edit**ed (loads into the form, Submit→Update), **Delete**d, or **Copy**ed.
+before the start crosses midnight); Notes have no catalog — a free-text body
+(≤240 chars) plus a fixed Day/Week/Month/Year period type (Date/Time/Type/Note).
 Work's End **defaults blank**, so a fresh entry logs an **open** session
 (clock-in); reopening the Work screen auto-loads that open session with End set
 to *now*, so one **Update** completes it (clock-out). It

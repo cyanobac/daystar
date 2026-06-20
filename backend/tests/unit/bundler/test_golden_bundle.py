@@ -177,7 +177,7 @@ FOOD_EVENTS = [
 ]
 
 NOTES = [
-    {"id": 1, "ts": _dt(11, 0), "note_id": 7, "note_type": "journal", "note": "felt good"},
+    {"id": 1, "ts": _dt(11, 0), "note_id": 7, "note_type": 0, "note": "felt good"},
 ]
 
 WORK_SESSIONS = [

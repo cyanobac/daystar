@@ -121,12 +121,21 @@ def normalize_food_event(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# notes.note_type is a TINYINT (0=Day, 1=Week, 2=Month, 3=Year — see
+# database/schema.sql). The bundle + API expose the period as a label string so
+# nothing downstream deals with the magic numbers; the notes router maps back.
+NOTE_TYPE_BY_CODE = {0: "day", 1: "week", 2: "month", 3: "year"}
+NOTE_TYPE_BY_LABEL = {label: code for code, label in NOTE_TYPE_BY_CODE.items()}
+
+
 def normalize_note(row: dict[str, Any]) -> dict[str, Any]:
+    code = row.get("note_type")
     return {
         "id": row["id"],
         "timestamp": row.get("ts"),
         "note_id": row.get("note_id"),
-        "note_type": row.get("note_type"),
+        # Map the stored TINYINT to its period label; unknown/None pass through.
+        "note_type": NOTE_TYPE_BY_CODE.get(code, code),
         "text": row.get("note"),
     }
 
