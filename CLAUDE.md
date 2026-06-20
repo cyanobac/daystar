@@ -105,6 +105,19 @@ directory. Run Oura daily (cheap API) and Apple every few days (manual export).
      `WorkCreateRequest` / `WorkSessionDTO` schemas. Work sessions are duration
      events — `end_ts` is nullable (a missing end = an open session); the entry
      screen prefills an open session on mount (End=now) so one Update completes it.
+   - `routers/notes.py` → the **third** user data-entry path (a point event like
+     foods): `GET /notes?limit=&offset=`, `POST /notes` (201), `PUT /notes/{id}`
+     (200; 404), `DELETE /notes/{id}` (204/404). Helpers in `api/notes_queries.py`
+     (session-first; `notes JOIN note_content`). Notes have **no catalog** —
+     `note_content` holds each note's own body (`VARCHAR(240)`), so creating a
+     note is a **two-table insert** (`note_content` → `notes`) and deleting it
+     removes the owned content row too (no FK/400 path). `note_type` is a fixed
+     enum exposed as the **labels** `day`/`week`/`month`/`year` (mapped to the
+     stored `TINYINT` 0–3 via `bundler/normalize.py:NOTE_TYPE_BY_CODE`/`_BY_LABEL`,
+     which `normalize_note` also uses); bad `note_type`/over-length `content` are
+     rejected by pydantic (422). Reuses `normalize.normalize_note`, the existing
+     `NoteDTO`, and the new `NoteCreateRequest` (`ts`, `note_type: Literal[…]`,
+     `content`) schemas.
    - `__main__.py` → dev server entry point (`python -m daystar.api` /
      `daystar-api`) running uvicorn with reload driven by `DEBUG`.
 
@@ -161,7 +174,9 @@ Structure (`frontend/src/`):
   `useDeleteFood` **mutations**, which invalidate `foods-recent` **and**
   `['bundle', …]` so the timeline + chips refresh; work: the parallel
   `useWorkTypes`/`useRecentWorkSessions`/`useOpenWorkSession` +
-  `useCreate/Update/DeleteWorkSession`), `types.gen.ts` (generated).
+  `useCreate/Update/DeleteWorkSession`; notes: `useRecentNotes` +
+  `useCreate/Update/DeleteNote` (no catalog/open hooks), invalidating
+  `['notes-recent']` + `['bundle']`), `types.gen.ts` (generated).
 - `state/` — `viewWindow.ts` (pure, tested): view-mode + offset math
   (`windowMinutes`, `centeringOffsetMin`, `clampOffsetHours`, `effectiveAnchor`,
   `windowDates`) and the `ViewWindow` type.
@@ -193,7 +208,10 @@ Structure (`frontend/src/`):
   entry** trio `WorkEntry` (outer resolves the open session, inner form) /
   `WorkTypeCombobox` / `RecentWorkSessionsList` (Date+Start+End span, blank End =
   open session, end<start crosses midnight; an open session auto-loads to
-  complete) — both screens share neutral `.entry-*` / `.recent-*` CSS), `hooks/`
+  complete); the parallel **notes entry** trio `NotesEntry` / `NoteTypeSelect`
+  (a plain Day/Week/Month/Year `<select>`, no catalog combobox) /
+  `RecentNotesList` (Date/Time/Type/free-text body via a 240-char textarea) — all
+  three screens share neutral `.entry-*` / `.recent-*` CSS), `hooks/`
   (`useDayNavigation`,
   `useKeyboardNav`), `theme/` (`theme.ts` light/dark palettes, `ThemeProvider.tsx`
   + `themeContext.ts`).
@@ -204,11 +222,15 @@ Structure (`frontend/src/`):
   `nowDateTime`/`truncateDetails`/`splitNaiveTs`), incl. `toStartEndTs` (the
   start+end → naive-ISO span with next-day/cross-midnight + blank-end-is-open
   logic) and `workEntryInit` (the open-session-resume initial form state).
+  `viewmodel/notes.ts` — the parallel notes helpers (reusing
+  `nowDateTime`/`toStartTs`/`splitNaiveTs`/`truncateDetails`), incl. the
+  `NOTE_TYPES`/`DEFAULT_NOTE_TYPE` period enum, `initialNoteFormState`,
+  `copyIntoNoteForm`, `editNoteFormFromNote`, and `noteFormsEqual`.
 - `App.tsx` owns the view state: zoom selection, view mode (persisted to
   `localStorage['daystar-viewmode']`), offset (reset to 0 on day change), and
-  `showFoodsEntry` / `showWorkEntry` (full-screen swaps to the Foods/Work entry
-  screens, mirroring the zoom swap; opened by the **+ Foods** / **+ Work** buttons
-  on the `.chips-row`).
+  `showFoodsEntry` / `showWorkEntry` / `showNotesEntry` (full-screen swaps to the
+  Foods/Work/Notes entry screens, mirroring the zoom swap; opened by the
+  **+ Foods** / **+ Work** / **+ Note** buttons on the `.chips-row`).
 
 Conventions: **ECharts can't read CSS variables**, so color is a single TS source
 of truth in `theme/theme.ts` (handed to the chart) mirrored by a `data-theme` CSS

@@ -65,6 +65,8 @@ export type FoodCreateRequest = components['schemas']['FoodCreateRequest']
 export type WorkSessionDTO = components['schemas']['WorkSessionDTO']
 export type WorkTypeDTO = components['schemas']['WorkTypeDTO']
 export type WorkCreateRequest = components['schemas']['WorkCreateRequest']
+export type NoteDTO = components['schemas']['NoteDTO']
+export type NoteCreateRequest = components['schemas']['NoteCreateRequest']
 
 export const api = {
   /** GET /days — ordered index of circadian days that have data. */
@@ -100,4 +102,13 @@ export const api = {
     putJson<WorkSessionDTO>(`/work-sessions/${id}`, body),
   /** DELETE /work-sessions/{id} — remove one work session. */
   deleteWorkSession: (id: number) => deleteJson(`/work-sessions/${id}`),
+  /** GET /notes — recent notes, newest first, paged by limit/offset. */
+  getRecentNotes: (limit: number, offset: number) =>
+    getJson<NoteDTO[]>(`/notes?limit=${limit}&offset=${offset}`),
+  /** POST /notes — log one note. */
+  createNote: (body: NoteCreateRequest) => postJson<NoteDTO>('/notes', body),
+  /** PUT /notes/{id} — replace one note's fields. */
+  updateNote: (id: number, body: NoteCreateRequest) => putJson<NoteDTO>(`/notes/${id}`, body),
+  /** DELETE /notes/{id} — remove one note. */
+  deleteNote: (id: number) => deleteJson(`/notes/${id}`),
 }

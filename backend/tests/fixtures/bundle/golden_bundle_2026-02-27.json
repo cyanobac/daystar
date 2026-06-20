@@ -65,7 +65,7 @@
     {
       "id": 1,
       "note_id": 7,
-      "note_type": "journal",
+      "note_type": "day",
       "text": "felt good",
       "timestamp": "2026-02-27T11:00:00"
     }

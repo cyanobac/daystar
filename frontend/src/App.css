@@ -322,6 +322,8 @@
 }
 
 .field input,
+.field select,
+.entry-textarea,
 .combobox-input {
   padding: 7px 9px;
   font-size: 14px;
@@ -331,6 +333,21 @@
   color: var(--text);
   box-sizing: border-box;
   width: 100%;
+}
+
+/* Multi-line note body input (240-char cap, see NotesEntry). */
+.entry-textarea {
+  resize: vertical;
+  min-height: 56px;
+  font-family: inherit;
+}
+
+/* Inline live char counter beside the Note label. */
+.entry-counter {
+  margin-left: 8px;
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .entry-form-actions {
