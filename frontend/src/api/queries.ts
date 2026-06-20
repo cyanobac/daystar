@@ -1,5 +1,5 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import {
   api,
   type FoodCreateRequest,
@@ -17,6 +17,7 @@ export const queryKeys = {
   workRecent: (limit: number, offset: number) => ['work-recent', limit, offset] as const,
   workOpen: ['work-open'] as const,
   notesRecent: (limit: number, offset: number) => ['notes-recent', limit, offset] as const,
+  ensure: (day: string) => ['ensure', day] as const,
 }
 
 /** The day index drives navigation; it rarely changes within a session. */
@@ -74,6 +75,52 @@ export function usePrefetchBundles() {
     },
     [queryClient],
   )
+}
+
+/**
+ * Kick off a background assemble+import for a day. On success we don't yet have
+ * data — the job is only *running* — so polling is left to `useEnsureStatus`,
+ * which invalidates the day index + bundles once the job finishes.
+ */
+export function useEnsureDay() {
+  return useMutation({
+    mutationFn: ({ day, force = false }: { day: string; force?: boolean }) =>
+      api.ensureDay(day, force),
+  })
+}
+
+/**
+ * Poll the on-demand fetch job for `day` while it's running. When the job
+ * settles (done/error), the day index and bundle caches are invalidated so the
+ * freshly-imported data flows into the view. `enabled` gates polling to the
+ * day we actually triggered a fetch for.
+ */
+export function useEnsureStatus(day: string | null, enabled: boolean) {
+  const queryClient = useQueryClient()
+  const settledRef = useRef<string | null>(null)
+
+  const query = useQuery({
+    queryKey: queryKeys.ensure(day ?? ''),
+    queryFn: () => api.getEnsureStatus(day!),
+    enabled: enabled && day != null,
+    refetchInterval: (q) => (q.state.data?.status === 'running' ? 1000 : false),
+  })
+
+  const status = query.data?.status
+  useEffect(() => {
+    if (day == null) return
+    if ((status === 'done' || status === 'error') && settledRef.current !== day) {
+      settledRef.current = day
+      queryClient.invalidateQueries({ queryKey: queryKeys.days })
+      queryClient.invalidateQueries({ queryKey: ['bundle'] })
+    }
+    if (status === 'running' || status === 'idle') {
+      // A new run for this day re-arms the settle handler.
+      if (settledRef.current === day) settledRef.current = null
+    }
+  }, [day, status, queryClient])
+
+  return query
 }
 
 const FOODS_PAGE_SIZE = 50

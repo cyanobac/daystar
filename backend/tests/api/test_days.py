@@ -7,6 +7,7 @@ import mariadb
 import pytest
 from fastapi.testclient import TestClient
 
+from daystar.api import jobs as jobs_registry
 from daystar.api.main import create_app
 from daystar.api.routers import days as days_router
 from daystar.api.schemas import BundleResponse
@@ -176,6 +177,67 @@ def test_programming_errors_fall_through_to_500(app):
         response = client.get("/days")
 
     assert response.status_code == 500
+
+
+def _fake_ensure(fetched, sources):
+    def _ensure(day, force=False):
+        return {
+            "day": day.isoformat(),
+            "fetched": fetched,
+            "sources": sources,
+            "errors": {},
+        }
+
+    return _ensure
+
+
+def test_ensure_starts_background_job_and_reports_done(client, monkeypatch):
+    jobs_registry._jobs.clear()
+    sources = {"oura": True, "apple": False, "stress": False}
+    monkeypatch.setattr(days_router, "ensure_day_data", _fake_ensure(["oura"], sources))
+
+    # TestClient runs the BackgroundTask synchronously, so the POST itself
+    # reports "running" (captured in the handler) and the follow-up GET is "done".
+    post = client.post("/days/2026-02-27/ensure", json={"force": False})
+    assert post.status_code == 202
+    assert post.json()["status"] == "running"
+
+    status = client.get("/days/2026-02-27/ensure")
+    assert status.status_code == 200
+    body = status.json()
+    assert body["status"] == "done"
+    assert body["fetched"] == ["oura"]
+    assert body["sources"] == sources
+
+
+def test_ensure_rejects_future_day(client):
+    jobs_registry._jobs.clear()
+    response = client.post("/days/2999-01-01/ensure", json={"force": False})
+    assert response.status_code == 400
+
+
+def test_ensure_skips_when_job_already_running(client, monkeypatch):
+    jobs_registry._jobs.clear()
+    jobs_registry.start(date(2026, 2, 27))  # simulate an in-flight job
+    called: list[date] = []
+    monkeypatch.setattr(
+        days_router,
+        "ensure_day_data",
+        lambda day, force=False: called.append(day) or _fake_ensure([], {})(day),
+    )
+
+    response = client.post("/days/2026-02-27/ensure", json={"force": True})
+
+    assert response.status_code == 202
+    assert response.json()["status"] == "running"
+    assert called == []  # no second job kicked off
+
+
+def test_ensure_status_is_idle_without_a_job(client):
+    jobs_registry._jobs.clear()
+    response = client.get("/days/2030-05-05/ensure")
+    assert response.status_code == 200
+    assert response.json()["status"] == "idle"
 
 
 @pytest.mark.db

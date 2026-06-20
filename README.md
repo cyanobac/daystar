@@ -166,6 +166,14 @@ Each stage also has a console-script equivalent installed by `pip install -e`:
 `daystar-import-apple`, `daystar-import-stress`, `daystar-build-bundle`,
 `daystar-apply-schema`.
 
+You don't have to run these by hand for normal browsing: the **day view fetches
+on demand**. Opening the app lands on today and, for any day missing Oura/Apple/
+Stress data, the UI calls `POST /days/{date}/ensure` to assemble+import the
+missing sources in the background (`daystar.orchestrator.ensure_day_data`
+composes the same assemble + import functions for one circadian day). Only Oura
+is a true cloud fetch; Apple and Stress just re-import whatever local export
+files exist under `backend/workouts/` and `backend/stresscharts/`.
+
 The user-entered custom tables (food/work/notes) can be dumped and reloaded as
 JSON with `daystar-backup-custom-tables` and
 `daystar-restore-custom-tables <file> [--clear]` (backups land in
@@ -196,6 +204,8 @@ Reload is enabled when `DEBUG=true`. The server listens on `API_HOST:API_PORT`
 | `GET /days` | Index of circadian days that have data, with per-source flags. |
 | `GET /days/{date}/bundle` | The full per-day bundle, built on demand from the DB. |
 | `GET /days/{date}/summary` | Just the `summary` block (cheap overview payload). |
+| `POST /days/{date}/ensure` | Start a background assemble+import of a day's missing sources (202; future day → 400). |
+| `GET /days/{date}/ensure` | Poll that fetch job's status (`idle`/`running`/`done`/`error`). |
 | `GET /food-types` | The food catalog (`food_types`), ordered for the picker. |
 | `GET /foods?limit=&offset=` | Recent food events, newest first (the entry screen's list). |
 | `POST /foods` | Log one food event (201; bad `food_id` → 400). |

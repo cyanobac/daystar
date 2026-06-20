@@ -315,3 +315,22 @@ class BundleResponse(StrictModel):
 class DayIndexEntry(StrictModel):
     date: date
     sources: Sources
+
+
+class EnsureRequest(StrictModel):
+    """Body for POST /days/{day}/ensure."""
+
+    force: bool = False
+
+
+class EnsureStatusResponse(StrictModel):
+    """Status of the on-demand assemble+import job for one circadian day."""
+
+    day: date
+    status: Literal["idle", "running", "done", "error"]
+    fetched: list[str] = Field(default_factory=list)
+    sources: Sources | None = None
+    error: str | None = None
+    errors: dict[str, str] = Field(default_factory=dict)
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
