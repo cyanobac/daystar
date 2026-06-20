@@ -245,11 +245,15 @@ Structure (`frontend/src/`):
   builders), `DayTimeline.tsx` (renders via `echarts-for-react/lib/core` + the
   tree-shaken instance; a `ResizeObserver` (`hooks/useElementSize.ts`) measures the
   flex-filled chart card so the chart fills the viewport).
-- `components/` (`DayHeader` incl. 24/36/48h selector + ±offset controls + theme
-  toggle, `SummaryChips` — Sleep/Meditation/Workouts/**Work**/**Foods**/**Coffee**/
-  **Notes**/Stress chips doubling as the events-lane legend; the **Notes** chip has
-  a CSS hover popover (`.chip-popover`) showing the day's note text(s), clickable to
-  edit (`onEditNote`); **foods quick-entry**: `FoodsEntry` (the full-screen
+- `components/` (`DayHeader` — one uniform-height control row: date-picker button,
+  ←, ±3h offset steps + a compact reset, →, a **View Mode** dropdown (24/36/48h), a
+  **Custom** dropdown opening the +Foods/+Work/+Note entry screens, Refresh, theme
+  toggle; `MenuButton` (the reusable click-to-open popup menu used for View
+  Mode/Custom), `SummaryChips` — Sleep/Meditation/Workouts/**Work**/**Food**/
+  **Coffee**/Stress/**Notes** chips doubling as the events-lane legend; the
+  **Notes** chip has a CSS hover popover (`.chip-popover`) showing the day's note
+  text(s), clickable to edit (`onEditNote`); **foods quick-entry**: `FoodsEntry`
+  (the full-screen
   log form + paged recent list; rows **Edit** (load into the form, Submit→Update,
   disabled until changed) / **Delete** / **Copy**), `FoodCombobox` (searchable,
   from-scratch picker with keyboard nav), `RecentFoodsList`; the parallel **work
@@ -277,8 +281,9 @@ Structure (`frontend/src/`):
 - `App.tsx` owns the view state: zoom selection, view mode (persisted to
   `localStorage['daystar-viewmode']`), offset (reset to 0 on day change), and
   `showFoodsEntry` / `showWorkEntry` / `showNotesEntry` (full-screen swaps to the
-  Foods/Work/Notes entry screens, mirroring the zoom swap; opened by the
-  **+ Foods** / **+ Work** / **+ Note** buttons on the `.chips-row`).
+  Foods/Work/Notes entry screens, mirroring the zoom swap; opened from the header
+  **Custom** dropdown, or pre-loaded for editing from a day-view click). Each also
+  has a `*Edit` target (the clicked DTO, or null for add-mode).
 
 Conventions: **ECharts can't read CSS variables**, so color is a single TS source
 of truth in `theme/theme.ts` (handed to the chart) mirrored by a `data-theme` CSS

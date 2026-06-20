@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { formatDayTitle } from '../viewmodel/format'
 import { useTheme } from '../theme/themeContext'
 import type { ViewMode } from '../state/viewWindow'
+import { MenuButton, type MenuItem } from './MenuButton'
 
 interface DayHeaderProps {
   day: string
@@ -23,17 +24,24 @@ interface DayHeaderProps {
   /** apply a relative offset step (±3h); App clamps the result */
   onOffset: (deltaHours: number) => void
   onResetOffset: () => void
+  /** open the custom-data entry screens (the "Custom" menu) */
+  onOpenFoods: () => void
+  onOpenWork: () => void
+  onOpenNote: () => void
 }
 
 const VIEW_MODES: ViewMode[] = ['24h', '36h', '48h']
 
-/** Format the active offset for display: 0 → "04:00", else "−3h" / "+6h". */
+/** Format the active offset for the compact reset: "+3h" / "−6h". */
 function offsetLabel(hours: number): string {
-  if (hours === 0) return 'aligned'
   return `${hours > 0 ? '+' : '−'}${Math.abs(hours)}h`
 }
 
-/** Day title + prev/next nav + view-mode selector + anchor offset + theme toggle. */
+/**
+ * The single header control row. Left cluster: Date (+ picker), Prev, −3h,
+ * [reset], +3h, Next. Right cluster: View Mode menu, Custom (entry) menu, Refresh,
+ * theme toggle. Every control is the same 40px height.
+ */
 export function DayHeader({
   day,
   hasPrev,
@@ -49,25 +57,28 @@ export function DayHeader({
   onSetViewMode,
   onOffset,
   onResetOffset,
+  onOpenFoods,
+  onOpenWork,
+  onOpenNote,
 }: DayHeaderProps) {
   const { mode, toggle } = useTheme()
   const [picking, setPicking] = useState(false)
+
+  const viewItems: MenuItem[] = VIEW_MODES.map((m) => ({
+    key: m,
+    label: m,
+    active: m === viewMode,
+    onSelect: () => onSetViewMode(m),
+  }))
+  const customItems: MenuItem[] = [
+    { key: 'foods', label: '+ Foods', onSelect: onOpenFoods },
+    { key: 'work', label: '+ Work', onSelect: onOpenWork },
+    { key: 'note', label: '+ Note', onSelect: onOpenNote },
+  ]
+
   return (
     <header className="day-header">
       <div className="header-row">
-        <button className="nav-btn" onClick={onPrev} disabled={!hasPrev} aria-label="Previous day">
-          ←
-        </button>
-
-        <button
-          className="offset-btn"
-          onClick={() => onOffset(-3)}
-          disabled={offsetHours <= -12}
-          aria-label="Shift window 3 hours earlier"
-        >
-          ◀ −3h
-        </button>
-
         {picking ? (
           <input
             type="date"
@@ -92,30 +103,32 @@ export function DayHeader({
           </button>
         )}
 
-        <div className="seg" role="group" aria-label="View mode">
-          {VIEW_MODES.map((m) => (
-            <button
-              key={m}
-              className={m === viewMode ? 'seg-btn active' : 'seg-btn'}
-              aria-pressed={m === viewMode}
-              onClick={() => onSetViewMode(m)}
-            >
-              {m}
-            </button>
-          ))}
-        </div>
-
-        <button
-          className="offset-value"
-          onClick={onResetOffset}
-          disabled={offsetHours === 0}
-          title={offsetHours === 0 ? 'Anchored at 04:00' : 'Reset offset'}
-        >
-          {offsetLabel(offsetHours)}
+        <button className="nav-btn" onClick={onPrev} disabled={!hasPrev} aria-label="Previous day">
+          ←
         </button>
 
         <button
-          className="offset-btn"
+          className="hbtn offset-btn"
+          onClick={() => onOffset(-3)}
+          disabled={offsetHours <= -12}
+          aria-label="Shift window 3 hours earlier"
+        >
+          ◀ −3h
+        </button>
+
+        {offsetHours !== 0 && (
+          <button
+            className="hbtn offset-reset"
+            onClick={onResetOffset}
+            title="Reset offset to 04:00"
+            aria-label="Reset window offset"
+          >
+            ↺ {offsetLabel(offsetHours)}
+          </button>
+        )}
+
+        <button
+          className="hbtn offset-btn"
           onClick={() => onOffset(3)}
           disabled={offsetHours >= 12}
           aria-label="Shift window 3 hours later"
@@ -126,6 +139,15 @@ export function DayHeader({
         <button className="nav-btn" onClick={onNext} disabled={!hasNext} aria-label="Next day">
           →
         </button>
+
+        <MenuButton
+          className="header-spacer"
+          label="View Mode"
+          ariaLabel="View mode"
+          items={viewItems}
+        />
+
+        <MenuButton label="Custom" ariaLabel="Add custom entry" items={customItems} />
 
         <button
           className={fetching ? 'nav-btn refreshing' : 'nav-btn'}
