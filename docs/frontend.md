@@ -74,13 +74,21 @@ Each module has a `*.test.ts` beside it.
   `[circadian-minute, code]` line, broken between sleep periods) and
   `STAGE_LABELS` (1=Deep, 2=Light, 3=REM, 4=Awake). Takes the explicit `anchor`.
 - `events.ts` — `buildTimelineEvents(bundle, anchor, windowMin)` →
-  precedence-ordered `TimelineEvent`s (sleep < meditation < run < walk), each
-  carrying circadian `start`/`end` **clamped to `[0, windowMin]`** for drawing
-  (events fully outside the window are dropped), raw `startTs`/`endTs` for the zoom
-  window, and a `detail`.
-- `eventDetails.ts` — `sleepDetail`/`sessionDetail`/`workoutDetail` → a
-  `{title, rows}` listing only present fields, **durations as HH:MM** (plus
-  distance/pace for workouts).
+  precedence-ordered `TimelineEvent` **bars** (work < sleep < meditation < run <
+  walk — **Work draws first/underneath** since it often brackets naps/meditation/
+  food), each carrying circadian `start`/`end` **clamped to `[0, windowMin]`** for
+  drawing (events fully outside the window are dropped), raw `startTs`/`endTs` for
+  the zoom window, and a `detail`. An **open work session** (null `end`) runs to
+  the window's right edge with an "…" clock. Also `buildFoodMarkers(bundle, anchor,
+  windowMin)` → `PointMarker`s: meals (`F`) + coffee (`C`) greedily **merged when
+  within 15 min**, each marker keeping its members (own kind/glyph) and a combined
+  `detail`. `isZoomableKind(kind)` gates click-to-zoom to sleep/meditation/run/walk
+  (work/food/coffee are **hover-only**).
+- `eventDetails.ts` — `sleepDetail`/`sessionDetail`/`workoutDetail`/`workDetail`
+  (open session → "…") → a `{title, rows}` listing only present fields, **durations
+  as HH:MM** (plus distance/pace for workouts). `foodGroupDetail(members)` builds a
+  point marker's combined popover (one row per item, titled Food / Coffee / Food &
+  Coffee).
 - `stress.ts` — `buildStressIntervals(bundle, anchor, windowMin)` → contiguous
   same-zone bands clamped to the window; `KNOWN_STRESS_ZONES`.
 - `combineBundles.ts` — `combineBundles(bundles, primary)` merges adjacent days'
@@ -99,12 +107,14 @@ stage code) and color is applied in the chart/components from the active theme.
   line/custom charts, grid/tooltip/axisPointer components, canvas renderer. Adding
   a chart feature means registering its module here. `DayTimeline` passes this
   instance to `echarts-for-react/lib/core`.
-- `buildDayOption.ts` — `buildDayOption(bundle, theme, events, window, height)` →
-  one ECharts `option` with **four stacked grids** on a shared circadian X-axis:
-  hypnogram, HR, HRV (line lanes), and an events lane of overlapping
-  precedence-ordered "fat bars". The X-axis max is `window.minutes` (1440 / 2160 /
-  2880) and `window.anchor` is threaded to the builders. Linked crosshair + unified
-  tooltip over the data lanes; full-height stress shading behind them. The lane
+- `buildDayOption.ts` — `buildDayOption(bundle, theme, events, markers, window,
+  height)` → one ECharts `option` with **four stacked grids** on a shared circadian
+  X-axis: hypnogram, HR, HRV (line lanes), and an events lane of overlapping
+  precedence-ordered "fat bars" plus a second on-top **Markers** custom series that
+  draws each food/coffee group as small `F`/`C` glyph chips side-by-side. The
+  X-axis max is `window.minutes` (1440 / 2160 / 2880) and `window.anchor` is
+  threaded to the builders. Linked crosshair + unified tooltip over the data lanes;
+  full-height stress shading behind them. The lane
   `LAYOUT` is tuned for the `CHART_HEIGHT` baseline and **scaled uniformly** to the
   measured `height` so the chart fills the viewport while keeping its proportions.
 - `buildZoomOption.ts` — the zoom `option`: the selected event's time window
@@ -133,8 +143,10 @@ stage code) and color is applied in the chart/components from the active theme.
   **24/36/48h selector**, the **aligned/offset** readout (click to reset),
   **+3h ▶**, →, a **Refresh** (`⟳`) button that force-refetches the day, theme
   toggle), `SummaryChips` (at-a-glance counts/totals — always the **selected day
-  only**; chips double as the events-lane legend; a "Fetching data…" note sits on
-  the chips row while an on-demand fetch runs).
+  only**; chips for Sleep / Meditation / Workouts / **Work** / **Foods** /
+  **Coffee** / **Notes** / Stress double as the events-lane legend. The **Notes**
+  chip shows a **hover popover** with the day's note text(s); a "Fetching data…"
+  note sits on the chips row while an on-demand fetch runs).
 - `hooks/` — `useDayNavigation` (pure calendar math: default today, ±1-day
   Prev/Next clamped to today, `select` for the date picker — exports the
   `circadianToday` / `shiftDay` / `clampToToday` helpers it's unit-tested on),
@@ -183,14 +195,16 @@ settles, then invalidates the day index + bundles.
 - **Hover (data lanes)** — a linked crosshair + unified tooltip showing HR / HRV /
   sleep stage / stress at the cursor (wall-clock labels stay correct across the
   04:00 boundary in wide/offset windows).
-- **Hover (events lane)** — **decoupled** from the shared crosshair: each bar has
-  its own item-triggered tooltip listing that event's details. Overlapping bars
-  resolve to the topmost (highest-precedence) one. (Implemented with global
-  `tooltip.trigger: 'axis'` + the events series' `tooltip.trigger: 'item'`, the
-  events x-axis excluded from `axisPointer.link` with its pointer hidden.)
+- **Hover (events lane)** — **decoupled** from the shared crosshair: each bar (and
+  each food/coffee marker) has its own item-triggered tooltip listing its details;
+  a merged food+coffee marker shows one combined popover. Overlapping bars resolve
+  to the topmost (highest-precedence) one. (Implemented with global
+  `tooltip.trigger: 'axis'` + the events/markers series' `tooltip.trigger: 'item'`,
+  the events x-axis excluded from `axisPointer.link` with its pointer hidden.)
 - **Click an event** → **zoom**: x-axis becomes the event's start→end window; only
   the kind's lanes show (sleep → hypno/HR/HRV, meditation → HR/HRV, workout → HR),
-  filling the height; y-axes autoscale to the event. The day header + chips hide
+  filling the height; y-axes autoscale to the event. **Work bars and food/coffee
+  markers are hover-only** (clicking them does nothing). The day header + chips hide
   so the chart grows. **Esc**, the **← Back** control, or **changing day** exit;
   arrow-key day nav is disabled while zoomed.
 

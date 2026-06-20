@@ -7,7 +7,12 @@ import type { BundleResponse } from '../api/client'
 import type { ViewWindow } from '../state/viewWindow'
 import { useElementHeight } from '../hooks/useElementSize'
 import { useTheme } from '../theme/themeContext'
-import { buildTimelineEvents, type TimelineEvent } from '../viewmodel/events'
+import {
+  buildTimelineEvents,
+  buildFoodMarkers,
+  isZoomableKind,
+  type TimelineEvent,
+} from '../viewmodel/events'
 import { buildDayOption, CHART_HEIGHT } from './buildDayOption'
 import { buildZoomOption } from './buildZoomOption'
 
@@ -38,6 +43,10 @@ export function DayTimeline({
     () => buildTimelineEvents(bundle, viewWindow.anchor, viewWindow.minutes),
     [bundle, viewWindow],
   )
+  const markers = useMemo(
+    () => buildFoodMarkers(bundle, viewWindow.anchor, viewWindow.minutes),
+    [bundle, viewWindow],
+  )
 
   // Esc exits zoom while zoomed.
   useEffect(() => {
@@ -53,8 +62,8 @@ export function DayTimeline({
     () =>
       selected
         ? buildZoomOption(bundle, selected, theme, viewWindow.anchor, chartHeight)
-        : buildDayOption(bundle, theme, events, viewWindow, chartHeight),
-    [bundle, selected, theme, events, viewWindow, chartHeight],
+        : buildDayOption(bundle, theme, events, markers, viewWindow, chartHeight),
+    [bundle, selected, theme, events, markers, viewWindow, chartHeight],
   )
 
   const onEvents = useMemo(
@@ -62,7 +71,10 @@ export function DayTimeline({
       click: (params: { seriesName?: string; dataIndex?: number }) => {
         if (selected) return // clicks are inert while zoomed
         if (params.seriesName === 'Events' && params.dataIndex != null) {
-          onSelect(events[params.dataIndex] ?? null)
+          // Only zoomable kinds zoom; work bars (and the Markers series) are
+          // hover-only.
+          const e = events[params.dataIndex]
+          if (e && isZoomableKind(e.kind)) onSelect(e)
         }
       },
     }),

@@ -15,6 +15,11 @@ export function lanesForKind(kind: EventKind): LaneId[] {
     case 'run':
     case 'walk':
       return ['hr']
+    // work/food/coffee are hover-only (never zoomed); listed for exhaustiveness.
+    case 'work':
+    case 'food':
+    case 'coffee':
+      return []
   }
 }
 

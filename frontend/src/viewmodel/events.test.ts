@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BundleResponse } from '../api/client'
-import { buildTimelineEvents } from './events'
+import { buildTimelineEvents, buildFoodMarkers, isZoomableKind } from './events'
 
 const DAY_START = '2026-02-26T04:00:00'
 const anchor = new Date(DAY_START)
@@ -10,12 +10,18 @@ function bundle(opts: {
   sleeps?: { start: string; end: string }[]
   sessions?: { start: string; end: string }[]
   workouts?: { type: string; start: string; end: string }[]
+  work?: { start: string; end: string | null; work_type?: { name?: string }; details?: string }[]
+  meals?: { start: string; food?: { name?: string }; qty?: number; details?: string }[]
+  coffee?: { start: string; food?: { name?: string }; qty?: number; details?: string }[]
 }): BundleResponse {
   return {
     day_start: DAY_START,
     sleep: { all: opts.sleeps ?? [] },
     sessions: opts.sessions ?? [],
     workouts: opts.workouts ?? [],
+    work: opts.work ?? [],
+    meals: opts.meals ?? [],
+    coffee: opts.coffee ?? [],
   } as unknown as BundleResponse
 }
 
@@ -63,5 +69,57 @@ describe('buildTimelineEvents', () => {
     // A nap well after the 24h window end is clamped away.
     const b = bundle({ sleeps: [{ start: '2026-02-27T05:00:00', end: '2026-02-27T06:00:00' }] })
     expect(buildTimelineEvents(b, anchor, WINDOW)).toEqual([])
+  })
+
+  it('draws Work under everything else (lowest precedence)', () => {
+    const b = bundle({
+      work: [{ start: '2026-02-26T09:00:00', end: '2026-02-26T17:00:00' }],
+      sessions: [{ start: '2026-02-26T10:00:00', end: '2026-02-26T10:20:00' }],
+    })
+    expect(buildTimelineEvents(b, anchor, WINDOW).map((e) => e.kind)).toEqual(['work', 'meditation'])
+  })
+
+  it('clamps an open work session (null end) to the window edge', () => {
+    const b = bundle({ work: [{ start: '2026-02-26T09:00:00', end: null }] })
+    const [e] = buildTimelineEvents(b, anchor, WINDOW)
+    expect(e.kind).toBe('work')
+    expect(e.end).toBe(WINDOW) // runs to the right edge
+    expect(e.endClock).toBe('…')
+  })
+})
+
+describe('isZoomableKind', () => {
+  it('zooms sleep/meditation/run/walk but not work/food/coffee', () => {
+    expect(['sleep', 'meditation', 'run', 'walk'].every(isZoomableKind)).toBe(true)
+    expect(['work', 'food', 'coffee'].some(isZoomableKind)).toBe(false)
+  })
+})
+
+describe('buildFoodMarkers', () => {
+  it('merges foods/coffee within 15 minutes into one marker (glyphs in time order)', () => {
+    const b = bundle({
+      coffee: [{ start: '2026-02-26T08:00:00', food: { name: 'Coffee' } }],
+      meals: [{ start: '2026-02-26T08:10:00', food: { name: 'Oatmeal' } }],
+    })
+    const markers = buildFoodMarkers(b, anchor, WINDOW)
+    expect(markers).toHaveLength(1)
+    expect(markers[0].members.map((m) => m.glyph)).toEqual(['C', 'F'])
+    expect(markers[0].detail.title).toBe('Food & Coffee')
+    expect(markers[0].detail.rows).toHaveLength(2)
+  })
+
+  it('keeps foods more than 15 minutes apart as separate markers', () => {
+    const b = bundle({
+      meals: [
+        { start: '2026-02-26T08:00:00', food: { name: 'Toast' } },
+        { start: '2026-02-26T08:20:00', food: { name: 'Apple' } },
+      ],
+    })
+    expect(buildFoodMarkers(b, anchor, WINDOW)).toHaveLength(2)
+  })
+
+  it('drops foods outside the window', () => {
+    const b = bundle({ coffee: [{ start: '2026-02-27T10:00:00', food: { name: 'Coffee' } }] })
+    expect(buildFoodMarkers(b, anchor, WINDOW)).toEqual([])
   })
 })

@@ -1,6 +1,9 @@
+import type { components } from '../api/types.gen'
 import type { Summary } from '../api/client'
 import { formatHoursMinutes, titleCase } from '../viewmodel/format'
 import { useTheme } from '../theme/themeContext'
+
+type NoteDTO = components['schemas']['NoteDTO']
 
 /** A light wash of an accent over the current chip background (theme-adaptive). */
 function tint(color: string, pct = 14): string {
@@ -9,6 +12,7 @@ function tint(color: string, pct = 14): string {
 
 interface SummaryChipsProps {
   summary: Summary | undefined
+  notes: NoteDTO[]
   isLoading: boolean
 }
 
@@ -35,7 +39,7 @@ function countWithMiles(count: number, miles: number): string {
  * strong-color border) so they double as a legend for the events lane, and a
  * count + total (time, or distance for workouts). "—" stands in while loading.
  */
-export function SummaryChips({ summary, isLoading }: SummaryChipsProps) {
+export function SummaryChips({ summary, notes, isLoading }: SummaryChipsProps) {
   const { theme } = useTheme()
   return (
     <div className="chips" aria-busy={isLoading}>
@@ -54,6 +58,26 @@ export function SummaryChips({ summary, isLoading }: SummaryChipsProps) {
         value={summary ? countWithMiles(summary.workouts.count, summary.workouts.total_distance_mi) : '—'}
         accent={theme.event.run}
       />
+      <Chip
+        label="Work"
+        value={summary ? countWithTime(summary.work.count, summary.work.total_minutes) : '—'}
+        accent={theme.event.work}
+      />
+      <Chip
+        label="Foods"
+        value={summary ? String(summary.meals.count) : '—'}
+        accent={theme.event.food}
+      />
+      <Chip
+        label="Coffee"
+        value={summary ? String(summary.coffee.count) : '—'}
+        accent={theme.event.coffee}
+      />
+      <NotesChip
+        count={summary ? summary.notes.count : null}
+        notes={notes}
+        accent={theme.note}
+      />
       {/* Stress is the background shading, not an event bar -> neutral chip. */}
       <Chip label="Stress" value={titleCase(summary?.stress.dominant_zone)} />
     </div>
@@ -66,6 +90,40 @@ function Chip({ label, value, accent }: { label: string; value: string; accent?:
     <div className="chip" style={style}>
       <span className="chip-label">{label}</span>
       <span className="chip-value">{value}</span>
+    </div>
+  )
+}
+
+/** Notes chip: hovering reveals a popover with every note's text for the day. */
+function NotesChip({
+  count,
+  notes,
+  accent,
+}: {
+  count: number | null
+  notes: NoteDTO[]
+  accent: string
+}) {
+  const style = { background: tint(accent), border: `2px solid ${accent}` }
+  const hasNotes = notes.length > 0
+  return (
+    <div
+      className={`chip${hasNotes ? ' chip--has-popover' : ''}`}
+      style={style}
+      tabIndex={hasNotes ? 0 : undefined}
+    >
+      <span className="chip-label">Notes</span>
+      <span className="chip-value">{count == null ? '—' : count}</span>
+      {hasNotes && (
+        <div className="chip-popover" role="tooltip">
+          {notes.map((n) => (
+            <div key={String(n.id)} className="chip-popover-note">
+              {n.note_type && <span className="chip-popover-type">{titleCase(n.note_type)}</span>}
+              <span>{n.text}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

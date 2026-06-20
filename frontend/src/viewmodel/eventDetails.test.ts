@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import type { components } from '../api/types.gen'
-import { sleepDetail, sessionDetail, workoutDetail } from './eventDetails'
+import {
+  sleepDetail,
+  sessionDetail,
+  workoutDetail,
+  workDetail,
+  foodGroupDetail,
+  type FoodMember,
+} from './eventDetails'
 
 type SleepDTO = components['schemas']['SleepDTO']
 type SessionDTO = components['schemas']['SessionDTO']
 type WorkoutDTO = components['schemas']['WorkoutDTO']
+type WorkSessionDTO = components['schemas']['WorkSessionDTO']
+type FoodEventDTO = components['schemas']['FoodEventDTO']
+
+const food = (o: Partial<FoodEventDTO> & { name?: string }): FoodEventDTO =>
+  ({ start: o.start, qty: o.qty, details: o.details, food: { name: o.name } }) as unknown as FoodEventDTO
 
 const row = (d: { rows: { label: string; value: string }[] }, label: string) =>
   d.rows.find((r) => r.label === label)?.value
@@ -71,5 +83,47 @@ describe('workoutDetail', () => {
     expect(row(d, 'Distance')).toBe('4.20 mi')
     expect(row(d, 'Pace')).toBe('9:30 /mi')
     expect(row(d, 'Avg HR')).toBe('150 bpm')
+  })
+})
+
+describe('workDetail', () => {
+  it('titles from work_type, shows duration and details', () => {
+    const w = {
+      start: '2026-02-26T09:00:00',
+      end: '2026-02-26T11:30:00',
+      details: 'shipped X',
+      work_type: { name: 'daystar' },
+    } as unknown as WorkSessionDTO
+    const d = workDetail(w)
+    expect(d.title).toBe('Daystar')
+    expect(row(d, 'Time')).toBe('09:00–11:30')
+    expect(row(d, 'Duration')).toBe('02:30')
+    expect(row(d, 'Details')).toBe('shipped X')
+  })
+
+  it('marks an open session (null end) with "…" and no duration', () => {
+    const w = { start: '2026-02-26T09:00:00', end: null, work_type: {} } as unknown as WorkSessionDTO
+    const d = workDetail(w)
+    expect(d.title).toBe('Work')
+    expect(row(d, 'Time')).toBe('09:00–…')
+    expect(row(d, 'Duration')).toBeUndefined()
+  })
+})
+
+describe('foodGroupDetail', () => {
+  it('titles a mixed group and lists each item with qty/details', () => {
+    const members: FoodMember[] = [
+      { kind: 'coffee', event: food({ start: '2026-02-26T08:00:00', name: 'Coffee' }) },
+      { kind: 'food', event: food({ start: '2026-02-26T08:05:00', name: 'Eggs', qty: 2, details: 'scrambled' }) },
+    ]
+    const d = foodGroupDetail(members)
+    expect(d.title).toBe('Food & Coffee')
+    expect(row(d, '08:00')).toBe('Coffee')
+    expect(row(d, '08:05')).toBe('Eggs ×2 — scrambled')
+  })
+
+  it('titles coffee-only and food-only groups', () => {
+    expect(foodGroupDetail([{ kind: 'coffee', event: food({ name: 'Coffee' }) }]).title).toBe('Coffee')
+    expect(foodGroupDetail([{ kind: 'food', event: food({ name: 'Toast' }) }]).title).toBe('Food')
   })
 })
