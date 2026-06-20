@@ -131,10 +131,13 @@ def test_create_food_bad_food_id_maps_to_400(client, app, monkeypatch):
 
 def test_update_food_returns_updated_row(client, app, monkeypatch):
     _override_db(app)
-    monkeypatch.setattr(
-        foods_router.foods_queries,
-        "fetch_food_by_id",
-        lambda db, food_event_id: {
+    captured = {}
+
+    def fake_update(db, food_event_id, start_ts, food_id, qty, details):
+        captured.update(
+            id=food_event_id, start_ts=start_ts, food_id=food_id, qty=qty, details=details
+        )
+        return {
             "id": food_event_id,
             "start_ts": datetime(2026, 6, 19, 9, 0),
             "end_ts": None,
@@ -145,15 +148,7 @@ def test_update_food_returns_updated_row(client, app, monkeypatch):
             "food_type": "breakfast",
             "qualifiers": None,
             "score": 1,
-        },
-    )
-    captured = {}
-
-    def fake_update(db, food_event_id, start_ts, food_id, qty, details):
-        captured.update(
-            id=food_event_id, start_ts=start_ts, food_id=food_id, qty=qty, details=details
-        )
-        return 1
+        }
 
     monkeypatch.setattr(foods_router.foods_queries, "update_food", fake_update)
 
@@ -172,9 +167,8 @@ def test_update_food_returns_updated_row(client, app, monkeypatch):
 
 def test_update_missing_food_returns_404(client, app, monkeypatch):
     _override_db(app)
-    monkeypatch.setattr(
-        foods_router.foods_queries, "fetch_food_by_id", lambda db, food_event_id: None
-    )
+    # update_food returns None when the id matches no row.
+    monkeypatch.setattr(foods_router.foods_queries, "update_food", lambda db, *a, **k: None)
 
     response = client.put(
         "/foods/999",
@@ -186,11 +180,6 @@ def test_update_missing_food_returns_404(client, app, monkeypatch):
 
 def test_update_food_bad_food_id_maps_to_400(client, app, monkeypatch):
     _override_db(app)
-    monkeypatch.setattr(
-        foods_router.foods_queries,
-        "fetch_food_by_id",
-        lambda db, food_event_id: {"id": food_event_id},
-    )
 
     def raise_integrity(db, *a, **k):
         raise mariadb.IntegrityError("FK violation")
