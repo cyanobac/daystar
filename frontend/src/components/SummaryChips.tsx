@@ -66,7 +66,7 @@ export function SummaryChips({ summary, notes, isLoading, onEditNote }: SummaryC
         accent={theme.event.work}
       />
       <Chip
-        label="Foods"
+        label="Food"
         value={summary ? String(summary.meals.count) : '—'}
         accent={theme.event.food}
       />
@@ -75,14 +75,14 @@ export function SummaryChips({ summary, notes, isLoading, onEditNote }: SummaryC
         value={summary ? String(summary.coffee.count) : '—'}
         accent={theme.event.coffee}
       />
+      {/* Stress is the background shading, not an event bar -> neutral chip. */}
+      <Chip label="Stress" value={titleCase(summary?.stress.dominant_zone)} />
       <NotesChip
         count={summary ? summary.notes.count : null}
         notes={notes}
         accent={theme.note}
         onEditNote={onEditNote}
       />
-      {/* Stress is the background shading, not an event bar -> neutral chip. */}
-      <Chip label="Stress" value={titleCase(summary?.stress.dominant_zone)} />
     </div>
   )
 }

@@ -58,30 +58,31 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The clickable day title that opens the date picker — looks like the old h1. */
+/* The clickable day title that opens the date picker. First control in the row. */
 .day-title,
 .date-input {
-  flex: 1;
+  height: 40px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   text-align: center;
   font-size: 16px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--text);
-  background: transparent;
-  border: 1px solid transparent;
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 6px 8px;
+  padding: 0 12px;
   cursor: pointer;
 }
 
 .day-title:hover {
-  border-color: var(--border);
   background: var(--panel-hover);
 }
 
 .date-input {
-  border-color: var(--border);
-  background: var(--panel);
   cursor: text;
 }
 
@@ -133,41 +134,16 @@
   font-size: 18px;
 }
 
-.seg {
+/* Shared text-button base for the header row — same 40px height as .nav-btn so
+   every control on the row lines up. */
+.hbtn {
+  height: 40px;
+  box-sizing: border-box;
   display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.seg-btn {
+  align-items: center;
+  gap: 6px;
   font-size: 13px;
-  padding: 6px 12px;
-  border: none;
-  border-right: 1px solid var(--border);
-  background: var(--panel);
-  color: var(--text);
-  cursor: pointer;
-}
-
-.seg-btn:last-child {
-  border-right: none;
-}
-
-.seg-btn:hover:not(.active) {
-  background: var(--panel-hover);
-}
-
-.seg-btn.active {
-  background: var(--accent, var(--panel-hover));
-  color: var(--accent-text, var(--text));
-  font-weight: 600;
-}
-
-/* Anchor-offset step buttons (◀ −3h / +3h ▶). */
-.offset-btn {
-  font-size: 13px;
-  padding: 6px 10px;
+  padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--panel);
@@ -176,38 +152,86 @@
   white-space: nowrap;
 }
 
-.offset-btn:hover:not(:disabled) {
+.hbtn:hover:not(:disabled) {
   background: var(--panel-hover);
 }
 
-.offset-btn:disabled {
+.hbtn:disabled {
   opacity: 0.35;
   cursor: default;
 }
 
-/* The offset readout doubles as the reset-to-aligned button. */
-.offset-value {
-  min-width: 64px;
-  padding: 6px 10px;
-  text-align: center;
+/* Anchor-offset step buttons (◀ −3h / +3h ▶) + the compact reset readout. */
+.offset-btn {
   font-variant-numeric: tabular-nums;
-  font-size: 13px;
+}
+
+/* The compact offset reset — shown only when offset ≠ 0; click to re-align. */
+.offset-reset {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Push the view/custom/refresh/theme cluster to the right of the nav cluster. */
+.header-spacer {
+  margin-left: auto;
+}
+
+/* Dropdown menu (View Mode / Custom). */
+.menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.menu-caret {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  min-width: 100%;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--panel);
-  color: var(--text-muted);
-  cursor: pointer;
-  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
-.offset-value:hover:not(:disabled) {
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu-item:hover {
   background: var(--panel-hover);
 }
 
-.offset-value:disabled {
-  /* "aligned" state is not actionable, but should stay legible. */
-  opacity: 0.7;
-  cursor: default;
+.menu-item.active {
+  font-weight: 600;
+}
+
+.menu-check {
+  display: inline-block;
+  width: 12px;
+  color: var(--text-muted);
 }
 
 /* Zoom mode: back control + selected-event title above the chart. */
@@ -346,23 +370,6 @@
 .chips-row .chips {
   margin-top: 0;
   flex: 1;
-}
-
-/* Entry buttons (+ Foods / + Work) — sized to match the header controls
-   (e.g. "aligned"): 6px/13px. */
-.entry-btn {
-  padding: 6px 10px;
-  font-size: 13px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--text);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.entry-btn:hover {
-  background: var(--panel-hover);
 }
 
 /* ===================== Entry screens (Foods / Work) ===================== */

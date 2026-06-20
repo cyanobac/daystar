@@ -246,6 +246,9 @@ export default function App() {
             onSetViewMode={setViewMode}
             onOffset={(delta) => setOffsetHours((h) => clampOffsetHours(h + delta))}
             onResetOffset={() => setOffsetHours(0)}
+            onOpenFoods={() => openFoods(null)}
+            onOpenWork={() => openWork(null)}
+            onOpenNote={() => openNotes(null)}
           />
           <div className="chips-row">
             <SummaryChips
@@ -256,15 +259,6 @@ export default function App() {
             />
             {fetching && <span className="fetch-status">Fetching data…</span>}
             {fetchError && <span className="fetch-status error">Fetch failed: {fetchError}</span>}
-            <button className="entry-btn" onClick={() => openFoods(null)}>
-              + Foods
-            </button>
-            <button className="entry-btn" onClick={() => openWork(null)}>
-              + Work
-            </button>
-            <button className="entry-btn" onClick={() => openNotes(null)}>
-              + Note
-            </button>
           </div>
         </>
       )}

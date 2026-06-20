@@ -142,17 +142,21 @@ stage code) and color is applied in the chart/components from the active theme.
   (selected-day 04:00 + centering + offset → the Date that maps to circadian-minute
   0), and `windowDates` (the circadian dates a window spans). Exports the
   `ViewWindow { anchor, minutes }` type threaded to the chart.
-- `components/` — `DayHeader` (a **single control row**, left→right: ←,
-  **◀ −3h**, the date title (`Sat 2026-02-28`) — now a **button that opens a
-  native `<input type="date">`** (`max=today`) to jump to any past day,
-  **24/36/48h selector**, the **aligned/offset** readout (click to reset),
-  **+3h ▶**, →, a **Refresh** (`⟳`) button that force-refetches the day, theme
-  toggle), `SummaryChips` (at-a-glance counts/totals — always the **selected day
-  only**; chips for Sleep / Meditation / Workouts / **Work** / **Foods** /
-  **Coffee** / **Notes** / Stress double as the events-lane legend. The **Notes**
-  chip shows a **hover popover** with the day's note text(s), and the chip / each
-  popover row is **clickable to edit** that note (`onEditNote`); a "Fetching data…"
-  note sits on the chips row while an on-demand fetch runs).
+- `components/` — `DayHeader` (a **single control row**, every control the same
+  40px height; left cluster: the date title (`Sat 2026-02-28`) — a **button that
+  opens a native `<input type="date">`** (`max=today`) — then **←**, **◀ −3h**, a
+  **compact offset reset** (`↺ +3h`, shown only when offset ≠ 0; click re-aligns),
+  **+3h ▶**, **→**; right cluster (pushed right): a **View Mode** dropdown
+  (`MenuButton` → 24h/36h/48h, current checked), a **Custom** dropdown (+ Foods /
+  + Work / + Note, opening the entry screens), a **Refresh** (`⟳`) button, and the
+  theme toggle), `MenuButton` (a reusable click-to-open popup menu — toggle, then
+  click-away/Esc close — with a static label), `SummaryChips` (at-a-glance
+  counts/totals — always the **selected day only**; chips for Sleep / Meditation /
+  Workouts / **Work** / **Food** / **Coffee** / Stress / **Notes** double as the
+  events-lane legend. The **Notes** chip shows a **hover popover** with the day's
+  note text(s), and the chip / each popover row is **clickable to edit** that note
+  (`onEditNote`); a "Fetching data…" note sits on the chips row while an on-demand
+  fetch runs).
 - `hooks/` — `useDayNavigation` (pure calendar math: default today, ±1-day
   Prev/Next clamped to today, `select` for the date picker — exports the
   `circadianToday` / `shiftDay` / `clampToToday` helpers it's unit-tested on),
