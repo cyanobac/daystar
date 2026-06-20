@@ -232,8 +232,9 @@
   flex: 1;
 }
 
-/* Foods button — sized to match the header controls (e.g. "aligned"): 6px/13px. */
-.foods-btn {
+/* Entry buttons (+ Foods / + Work) — sized to match the header controls
+   (e.g. "aligned"): 6px/13px. */
+.entry-btn {
   padding: 6px 10px;
   font-size: 13px;
   border: 1px solid var(--border);
@@ -244,12 +245,12 @@
   white-space: nowrap;
 }
 
-.foods-btn:hover {
+.entry-btn:hover {
   background: var(--panel-hover);
 }
 
-/* ============================ Foods Entry screen ======================== */
-.foods-entry {
+/* ===================== Entry screens (Foods / Work) ===================== */
+.entry-screen {
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -257,20 +258,20 @@
   overflow-y: auto;
 }
 
-.foods-entry-header {
+.entry-header {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.foods-entry-header h1 {
+.entry-header h1 {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
 }
 
 /* Entry form: a wrapping row of labeled fields + actions. */
-.foods-form {
+.entry-form {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -315,7 +316,7 @@
   width: 100%;
 }
 
-.foods-form-actions {
+.entry-form-actions {
   display: flex;
   gap: 8px;
   align-items: flex-end;
@@ -399,7 +400,7 @@
 }
 
 /* Recent foods list */
-.recent-foods {
+.recent-entries {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -470,6 +471,12 @@
 .recent-time {
   font-variant-numeric: tabular-nums;
   width: 44px;
+}
+
+/* Work sessions show a start–end range instead of a single time. */
+.recent-range {
+  font-variant-numeric: tabular-nums;
+  width: 104px;
 }
 
 .recent-name {

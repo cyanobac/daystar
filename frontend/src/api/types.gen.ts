@@ -152,6 +152,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/work-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Work Types
+         * @description The work-type catalog, ordered by ``item`` for the picker.
+         */
+        get: operations["list_work_types_work_types_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Recent Work Sessions
+         * @description Most recent work sessions first; the client pages by ``limit``/``offset``.
+         */
+        get: operations["list_recent_work_sessions_work_sessions_get"];
+        put?: never;
+        /**
+         * Create Work Session
+         * @description Log one work session; a bad ``type_id`` (FK violation) maps to 400.
+         */
+        post: operations["create_work_session_work_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work-sessions/{work_session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Work Session
+         * @description Replace one work session's fields; 404 if absent, 400 on a bad ``type_id``.
+         */
+        put: operations["update_work_session_work_sessions__work_session_id__put"];
+        post?: never;
+        /**
+         * Delete Work Session
+         * @description Delete one work session; 404 if the id doesn't exist.
+         */
+        delete: operations["delete_work_session_work_sessions__work_session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -563,6 +631,26 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * WorkCreateRequest
+         * @description Request body for logging one work session against the catalog.
+         *
+         *     ``end_ts`` is optional — a missing end models an open/ongoing session
+         *     (the column is nullable).
+         */
+        WorkCreateRequest: {
+            /**
+             * Start Ts
+             * Format: date-time
+             */
+            start_ts: string;
+            /** End Ts */
+            end_ts?: string | null;
+            /** Type Id */
+            type_id: number;
+            /** Details */
+            details?: string | null;
+        };
         /** WorkSessionDTO */
         WorkSessionDTO: {
             /** Id */
@@ -579,6 +667,21 @@ export interface components {
             };
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * WorkTypeDTO
+         * @description One work-type catalog entry, mirroring the bundle's nested work_type.
+         *
+         *     (``item`` → ``name``, ``details`` → ``description`` — see
+         *     ``bundler/normalize.py:normalize_work_session``.)
+         */
+        WorkTypeDTO: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
         };
         /** WorkoutDTO */
         WorkoutDTO: {
@@ -854,6 +957,155 @@ export interface operations {
             header?: never;
             path: {
                 food_event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_work_types_work_types_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTypeDTO"][];
+                };
+            };
+        };
+    };
+    list_recent_work_sessions_work_sessions_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSessionDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_work_session_work_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSessionDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_work_session_work_sessions__work_session_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                work_session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSessionDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_work_session_work_sessions__work_session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                work_session_id: number;
             };
             cookie?: never;
         };

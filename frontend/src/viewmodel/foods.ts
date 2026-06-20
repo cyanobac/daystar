@@ -94,7 +94,7 @@ export function initialFormState(now: Date = new Date()): FoodFormState {
 }
 
 /** Split a naive-local ISO start ("2026-06-19T08:30:00") into {date, HH:MM}. */
-function splitNaiveTs(start: string): { date: string; time: string } {
+export function splitNaiveTs(start: string): { date: string; time: string } {
   const [date, rest = ''] = start.split('T')
   return { date, time: rest.slice(0, 5) }
 }

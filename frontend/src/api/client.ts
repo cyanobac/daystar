@@ -62,6 +62,9 @@ export type Summary = components['schemas']['Summary']
 export type FoodEventDTO = components['schemas']['FoodEventDTO']
 export type FoodTypeDTO = components['schemas']['FoodTypeDTO']
 export type FoodCreateRequest = components['schemas']['FoodCreateRequest']
+export type WorkSessionDTO = components['schemas']['WorkSessionDTO']
+export type WorkTypeDTO = components['schemas']['WorkTypeDTO']
+export type WorkCreateRequest = components['schemas']['WorkCreateRequest']
 
 export const api = {
   /** GET /days — ordered index of circadian days that have data. */
@@ -82,4 +85,17 @@ export const api = {
     putJson<FoodEventDTO>(`/foods/${id}`, body),
   /** DELETE /foods/{id} — remove one food event. */
   deleteFood: (id: number) => deleteJson(`/foods/${id}`),
+  /** GET /work-types — the work catalog, ordered by item. */
+  getWorkTypes: () => getJson<WorkTypeDTO[]>('/work-types'),
+  /** GET /work-sessions — recent work sessions, newest first, paged. */
+  getRecentWorkSessions: (limit: number, offset: number) =>
+    getJson<WorkSessionDTO[]>(`/work-sessions?limit=${limit}&offset=${offset}`),
+  /** POST /work-sessions — log one work session. */
+  createWorkSession: (body: WorkCreateRequest) =>
+    postJson<WorkSessionDTO>('/work-sessions', body),
+  /** PUT /work-sessions/{id} — replace one work session's fields. */
+  updateWorkSession: (id: number, body: WorkCreateRequest) =>
+    putJson<WorkSessionDTO>(`/work-sessions/${id}`, body),
+  /** DELETE /work-sessions/{id} — remove one work session. */
+  deleteWorkSession: (id: number) => deleteJson(`/work-sessions/${id}`),
 }

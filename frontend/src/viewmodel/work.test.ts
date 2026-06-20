@@ -1,0 +1,208 @@
+import { describe, expect, it } from 'vitest'
+import type { WorkTypeDTO } from '../api/client'
+import {
+  copyIntoWorkForm,
+  DEFAULT_WORK_TYPE_ID,
+  editWorkFormFromSession,
+  filterWorkTypes,
+  initialWorkFormState,
+  resetWorkFormKeepingDateRange,
+  toStartEndTs,
+  workFormsEqual,
+  type WorkFormState,
+} from './work'
+
+function wt(id: number, name: string, description: string | null = null): WorkTypeDTO {
+  return { id, name, description }
+}
+
+const CATALOG: WorkTypeDTO[] = [
+  wt(1, 'daystar', 'Health tracking'),
+  wt(3, 'driving', 'Driving people places'),
+  wt(2, 'shopping', 'Grocery shopping'),
+]
+
+describe('toStartEndTs', () => {
+  it('builds same-day start/end when end >= start', () => {
+    expect(toStartEndTs('2026-06-19', '14:30', '15:15')).toEqual({
+      start_ts: '2026-06-19T14:30:00',
+      end_ts: '2026-06-19T15:15:00',
+    })
+  })
+
+  it('rolls end to the next day when end < start (crosses midnight)', () => {
+    expect(toStartEndTs('2026-06-19', '23:30', '00:30')).toEqual({
+      start_ts: '2026-06-19T23:30:00',
+      end_ts: '2026-06-20T00:30:00',
+    })
+  })
+
+  it('rolls the month/year boundary correctly', () => {
+    expect(toStartEndTs('2026-12-31', '23:00', '01:00').end_ts).toBe('2027-01-01T01:00:00')
+  })
+
+  it('treats a blank end as an open session (null end_ts)', () => {
+    expect(toStartEndTs('2026-06-19', '14:30', '')).toEqual({
+      start_ts: '2026-06-19T14:30:00',
+      end_ts: null,
+    })
+  })
+
+  it('equal start/end is a same-day zero-length span', () => {
+    expect(toStartEndTs('2026-06-19', '14:30', '14:30').end_ts).toBe('2026-06-19T14:30:00')
+  })
+})
+
+describe('filterWorkTypes', () => {
+  it('sorts by name with an empty query', () => {
+    expect(filterWorkTypes(CATALOG, '').map((w) => w.name)).toEqual([
+      'daystar',
+      'driving',
+      'shopping',
+    ])
+  })
+
+  it('substring-filters across name + description (case-insensitive)', () => {
+    expect(filterWorkTypes(CATALOG, 'grocery').map((w) => w.name)).toEqual(['shopping'])
+    expect(filterWorkTypes(CATALOG, 'DAY').map((w) => w.name)).toEqual(['daystar'])
+  })
+
+  it('does not mutate the input list', () => {
+    const copy = [...CATALOG]
+    filterWorkTypes(CATALOG, '')
+    expect(CATALOG).toEqual(copy)
+  })
+})
+
+describe('initialWorkFormState', () => {
+  it('prefills start=end=now with the default type', () => {
+    expect(initialWorkFormState(new Date(2026, 5, 19, 8, 3))).toEqual({
+      date: '2026-06-19',
+      startTime: '08:03',
+      endTime: '08:03',
+      typeId: DEFAULT_WORK_TYPE_ID,
+      details: '',
+    })
+  })
+})
+
+describe('resetWorkFormKeepingDateRange', () => {
+  it('resets type/details but keeps the date + times', () => {
+    const prev: WorkFormState = {
+      date: '2026-06-19',
+      startTime: '14:30',
+      endTime: '15:15',
+      typeId: 4,
+      details: 'planning',
+    }
+    expect(resetWorkFormKeepingDateRange(prev)).toEqual({
+      date: '2026-06-19',
+      startTime: '14:30',
+      endTime: '15:15',
+      typeId: DEFAULT_WORK_TYPE_ID,
+      details: '',
+    })
+  })
+})
+
+describe('copyIntoWorkForm', () => {
+  const prev: WorkFormState = {
+    date: '2026-06-19',
+    startTime: '14:30',
+    endTime: '15:15',
+    typeId: 1,
+    details: 'x',
+  }
+  const copied = { typeId: 2, details: 'errands' }
+
+  it('refreshes the span to now when not dirty', () => {
+    const out = copyIntoWorkForm(prev, copied, {
+      keepDateRange: false,
+      now: new Date(2026, 5, 19, 11, 5),
+    })
+    expect(out).toEqual({
+      date: '2026-06-19',
+      startTime: '11:05',
+      endTime: '11:05',
+      typeId: 2,
+      details: 'errands',
+    })
+  })
+
+  it('preserves the user-chosen span when dirty', () => {
+    const out = copyIntoWorkForm(prev, copied, {
+      keepDateRange: true,
+      now: new Date(2026, 5, 19, 11, 5),
+    })
+    expect(out).toEqual({
+      date: '2026-06-19',
+      startTime: '14:30',
+      endTime: '15:15',
+      typeId: 2,
+      details: 'errands',
+    })
+  })
+})
+
+describe('editWorkFormFromSession', () => {
+  it('keeps the row’s own date + start/end times', () => {
+    expect(
+      editWorkFormFromSession({
+        start: '2026-06-19T14:30:00',
+        end: '2026-06-19T15:15:00',
+        typeId: 2,
+        details: 'shopping run',
+      }),
+    ).toEqual({
+      date: '2026-06-19',
+      startTime: '14:30',
+      endTime: '15:15',
+      typeId: 2,
+      details: 'shopping run',
+    })
+  })
+
+  it('loads a blank end for an open session, and round-trips via toStartEndTs', () => {
+    const form = editWorkFormFromSession({
+      start: '2026-06-19T14:30:00',
+      end: null,
+      typeId: 1,
+      details: '',
+    })
+    expect(form.endTime).toBe('')
+    expect(toStartEndTs(form.date, form.startTime, form.endTime).end_ts).toBeNull()
+  })
+
+  it('round-trips a cross-midnight session (next-day end shows as end < start)', () => {
+    const form = editWorkFormFromSession({
+      start: '2026-06-19T23:30:00',
+      end: '2026-06-20T00:30:00',
+      typeId: 1,
+      details: '',
+    })
+    expect(form).toMatchObject({ date: '2026-06-19', startTime: '23:30', endTime: '00:30' })
+    expect(toStartEndTs(form.date, form.startTime, form.endTime).end_ts).toBe(
+      '2026-06-20T00:30:00',
+    )
+  })
+})
+
+describe('workFormsEqual', () => {
+  const base: WorkFormState = {
+    date: '2026-06-19',
+    startTime: '14:30',
+    endTime: '15:15',
+    typeId: 1,
+    details: 'x',
+  }
+
+  it('is true for identical field values', () => {
+    expect(workFormsEqual(base, { ...base })).toBe(true)
+  })
+
+  it('is false when any field differs', () => {
+    expect(workFormsEqual(base, { ...base, endTime: '15:16' })).toBe(false)
+    expect(workFormsEqual(base, { ...base, typeId: 2 })).toBe(false)
+    expect(workFormsEqual(base, { ...base, details: '' })).toBe(false)
+  })
+})

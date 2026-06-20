@@ -94,6 +94,15 @@ directory. Run Oura daily (cheap API) and Apple every few days (manual export).
      signed-TINYINT score cast from `bundler/queries.py`); responses reuse
      `bundler/normalize.py:normalize_food_event` and the `FoodTypeDTO` /
      `FoodCreateRequest` / `FoodEventDTO` schemas.
+   - `routers/work.py` → the same CRUD shape for **work sessions** (the second
+     user data-entry path, mirroring foods): `GET /work-types`,
+     `GET /work-sessions?limit=&offset=`, `POST /work-sessions` (201, bad
+     `type_id` → 400), `PUT /work-sessions/{id}` (200; 404/400),
+     `DELETE /work-sessions/{id}` (204/404). Helpers in `api/work_queries.py`
+     (session-first; `work_sessions JOIN work_types`, no signed cast); responses
+     reuse `normalize.normalize_work_session` and the `WorkTypeDTO` /
+     `WorkCreateRequest` / `WorkSessionDTO` schemas. Work sessions are duration
+     events — `end_ts` is nullable (a missing end = an open session).
    - `__main__.py` → dev server entry point (`python -m daystar.api` /
      `daystar-api`) running uvicorn with reload driven by `DEBUG`.
 
@@ -148,7 +157,9 @@ Structure (`frontend/src/`):
   `useBundle`, `useBundleWindow` (multi-day `useQueries`), neighbor prefetch;
   foods: `useFoodTypes`/`useRecentFoods` + the `useCreateFood`/`useUpdateFood`/
   `useDeleteFood` **mutations**, which invalidate `foods-recent` **and**
-  `['bundle', …]` so the timeline + chips refresh), `types.gen.ts` (generated).
+  `['bundle', …]` so the timeline + chips refresh; work: the parallel
+  `useWorkTypes`/`useRecentWorkSessions` + `useCreate/Update/DeleteWorkSession`),
+  `types.gen.ts` (generated).
 - `state/` — `viewWindow.ts` (pure, tested): view-mode + offset math
   (`windowMinutes`, `centeringOffsetMin`, `clampOffsetHours`, `effectiveAnchor`,
   `windowDates`) and the `ViewWindow` type.
@@ -176,17 +187,25 @@ Structure (`frontend/src/`):
   toggle, `SummaryChips`; **foods quick-entry**: `FoodsEntry` (the full-screen
   log form + paged recent list; rows **Edit** (load into the form, Submit→Update,
   disabled until changed) / **Delete** / **Copy**), `FoodCombobox` (searchable,
-  from-scratch picker with keyboard nav), `RecentFoodsList`), `hooks/`
+  from-scratch picker with keyboard nav), `RecentFoodsList`; the parallel **work
+  entry** trio `WorkEntry` / `WorkTypeCombobox` / `RecentWorkSessionsList`
+  (Date+Start+End span, blank End = open session, end<start crosses midnight) —
+  both screens share neutral `.entry-*` / `.recent-*` CSS), `hooks/`
   (`useDayNavigation`,
   `useKeyboardNav`), `theme/` (`theme.ts` light/dark palettes, `ThemeProvider.tsx`
   + `themeContext.ts`).
 - `viewmodel/foods.ts` — the tested foods helpers (`nowDateTime`, `toStartTs`,
-  `filterFoodTypes` sort+substring, `truncateDetails`, `resetFormKeepingDateTime`,
-  `copyIntoForm`, `editFormFromFood`, `formsEqual`, `initialFormState`).
+  `filterFoodTypes` sort+substring, `truncateDetails`, `splitNaiveTs`,
+  `resetFormKeepingDateTime`, `copyIntoForm`, `editFormFromFood`, `formsEqual`,
+  `initialFormState`). `viewmodel/work.ts` — the parallel work helpers (reusing
+  `nowDateTime`/`truncateDetails`/`splitNaiveTs`), incl. `toStartEndTs` (the
+  start+end → naive-ISO span with next-day/cross-midnight + blank-end-is-open
+  logic).
 - `App.tsx` owns the view state: zoom selection, view mode (persisted to
   `localStorage['daystar-viewmode']`), offset (reset to 0 on day change), and
-  `showFoodsEntry` (a full-screen swap to the Foods Entry screen, mirroring the
-  zoom swap; opened by the **+ Foods** button on the `.chips-row`).
+  `showFoodsEntry` / `showWorkEntry` (full-screen swaps to the Foods/Work entry
+  screens, mirroring the zoom swap; opened by the **+ Foods** / **+ Work** buttons
+  on the `.chips-row`).
 
 Conventions: **ECharts can't read CSS variables**, so color is a single TS source
 of truth in `theme/theme.ts` (handed to the chart) mirrored by a `data-theme` CSS

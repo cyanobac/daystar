@@ -201,6 +201,11 @@ Reload is enabled when `DEBUG=true`. The server listens on `API_HOST:API_PORT`
 | `POST /foods` | Log one food event (201; bad `food_id` → 400). |
 | `PUT /foods/{id}` | Replace one food event's fields (200; 404 if absent, 400 on bad `food_id`). |
 | `DELETE /foods/{id}` | Delete one food event (204; 404 if absent). |
+| `GET /work-types` | The work catalog (`work_types`), ordered by item. |
+| `GET /work-sessions?limit=&offset=` | Recent work sessions, newest first (the entry screen's list). |
+| `POST /work-sessions` | Log one work session (201; bad `type_id` → 400). |
+| `PUT /work-sessions/{id}` | Replace one work session's fields (200; 404 if absent, 400 on bad `type_id`). |
+| `DELETE /work-sessions/{id}` | Delete one work session (204; 404 if absent). |
 | `GET /docs` · `GET /openapi.json` | Swagger UI and the OpenAPI schema. |
 
 The bundle shape is an **enforced** contract (`daystar/api/schemas.py:BundleResponse`),
@@ -217,11 +222,13 @@ curl -s localhost:8000/days/2026-02-27/bundle
 
 The web day view lives in `frontend/` (React + Vite + TypeScript + ECharts) — an
 interactive timeline with a hypnogram/HR/HRV/events lanes, dark mode by default,
-per-event hover detail, and click-to-zoom. A **+ Foods** button on the chips row
-opens a full-screen **Foods Entry** screen — a searchable combobox over the food
-catalog plus Date/Time/Qty/Details inputs to quickly log meals, with a paged
-recent list whose rows can be **Edit**ed (loads into the form, Submit→Update),
-**Delete**d, or **Copy**ed. It talks to the API through Vite's dev proxy (`/api/*`
+per-event hover detail, and click-to-zoom. **+ Foods** / **+ Work** buttons on the
+chips row open full-screen **entry screens** — a searchable combobox over the
+relevant catalog plus quick-entry fields (Foods: Date/Time/Qty/Details; Work:
+Date/Start/End/type/Details, where a blank End is an open session and an end
+before the start crosses midnight) and a paged recent list whose rows can be
+**Edit**ed (loads into the form, Submit→Update), **Delete**d, or **Copy**ed. It
+talks to the API through Vite's dev proxy (`/api/*`
 → `127.0.0.1:8000`), so start the backend first, then:
 
 ```bash
