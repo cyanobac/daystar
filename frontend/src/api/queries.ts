@@ -109,6 +109,16 @@ export function useCreateFood() {
   })
 }
 
+/** Update one food event in place, then refresh the recent list + day bundles. */
+export function useUpdateFood() {
+  const invalidate = useInvalidateFoods()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: FoodCreateRequest }) =>
+      api.updateFood(id, body),
+    onSuccess: invalidate,
+  })
+}
+
 /** Delete one food event, then refresh the recent list + day bundles. */
 export function useDeleteFood() {
   const invalidate = useInvalidateFoods()

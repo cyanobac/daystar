@@ -6,7 +6,10 @@ interface RecentFoodsListProps {
   page: number
   hasMore: boolean
   isLoading: boolean
+  /** The id of the row currently being edited (highlighted), or null. */
+  editingId: number | null
   onPage: (delta: number) => void
+  onEdit: (food: FoodEventDTO) => void
   onCopy: (food: FoodEventDTO) => void
   onDelete: (food: FoodEventDTO) => void
 }
@@ -32,7 +35,9 @@ export function RecentFoodsList({
   page,
   hasMore,
   isLoading,
+  editingId,
   onPage,
+  onEdit,
   onCopy,
   onDelete,
 }: RecentFoodsListProps) {
@@ -68,18 +73,22 @@ export function RecentFoodsList({
         <ul className="recent-list">
           {foods.map((food) => {
             const { date, time } = splitStart(food.start)
+            const isEditing = typeof food.id === 'number' && food.id === editingId
             return (
-              <li key={food.id} className="recent-row">
+              <li key={food.id} className={isEditing ? 'recent-row editing' : 'recent-row'}>
                 <span className="recent-date">{date}</span>
                 <span className="recent-time">{time}</span>
                 <span className="recent-name">{foodName(food.food)}</span>
                 <span className="recent-details">{truncateDetails(food.details)}</span>
                 <span className="recent-actions">
-                  <button className="link-btn" onClick={() => onCopy(food)}>
-                    Copy
+                  <button className="link-btn" onClick={() => onEdit(food)}>
+                    Edit
                   </button>
                   <button className="link-btn danger" onClick={() => onDelete(food)}>
                     Delete
+                  </button>
+                  <button className="link-btn" onClick={() => onCopy(food)}>
+                    Copy
                   </button>
                 </span>
               </li>

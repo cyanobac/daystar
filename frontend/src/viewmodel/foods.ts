@@ -92,3 +92,33 @@ export function initialFormState(now: Date = new Date()): FoodFormState {
   const { date, time } = nowDateTime(now)
   return { date, time, foodId: COFFEE_FOOD_ID, qty: 2, details: '' }
 }
+
+/** Split a naive-local ISO start ("2026-06-19T08:30:00") into {date, HH:MM}. */
+function splitNaiveTs(start: string): { date: string; time: string } {
+  const [date, rest = ''] = start.split('T')
+  return { date, time: rest.slice(0, 5) }
+}
+
+/**
+ * Build a form state from an existing food row for **editing** — unlike Copy,
+ * this keeps the row's own date/time (you're editing that entry, not logging a
+ * new one). Falls back to now if the row somehow has no start.
+ */
+export function editFormFromFood(
+  food: { start: string | null; foodId: number; qty: number; details: string },
+  now: Date = new Date(),
+): FoodFormState {
+  const { date, time } = food.start ? splitNaiveTs(food.start) : nowDateTime(now)
+  return { date, time, foodId: food.foodId, qty: food.qty, details: food.details }
+}
+
+/** Field-wise equality — used to keep the Update button disabled until a change. */
+export function formsEqual(a: FoodFormState, b: FoodFormState): boolean {
+  return (
+    a.date === b.date &&
+    a.time === b.time &&
+    a.foodId === b.foodId &&
+    a.qty === b.qty &&
+    a.details === b.details
+  )
+}

@@ -61,6 +61,22 @@ def create_food(body: FoodCreateRequest, db: Annotated[DbSession, Depends(get_db
     return normalize.normalize_food_event(row)
 
 
+@router.put("/foods/{food_event_id}", response_model=FoodEventDTO)
+def update_food(
+    food_event_id: int, body: FoodCreateRequest, db: Annotated[DbSession, Depends(get_db)]
+) -> FoodEventDTO:
+    """Replace one food event's fields; 404 if absent, 400 on a bad ``food_id``."""
+    if foods_queries.fetch_food_by_id(db, food_event_id) is None:
+        raise HTTPException(status_code=404, detail=f"food {food_event_id} not found")
+    try:
+        foods_queries.update_food(
+            db, food_event_id, body.start_ts, body.food_id, body.qty, body.details
+        )
+    except mariadb.IntegrityError as exc:
+        raise HTTPException(status_code=400, detail=f"invalid food_id {body.food_id}") from exc
+    return normalize.normalize_food_event(foods_queries.fetch_food_by_id(db, food_event_id))
+
+
 @router.delete("/foods/{food_event_id}", status_code=204)
 def delete_food(food_event_id: int, db: Annotated[DbSession, Depends(get_db)]) -> None:
     """Delete one food event; 404 if the id doesn't exist."""

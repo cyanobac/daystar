@@ -35,6 +35,18 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   return (await res.json()) as T
 }
 
+async function putJson<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) {
+    throw new ApiError(res.status, `PUT ${path} failed: ${res.status} ${res.statusText}`)
+  }
+  return (await res.json()) as T
+}
+
 async function deleteJson(path: string): Promise<void> {
   const res = await fetch(`${API_BASE}${path}`, { method: 'DELETE' })
   if (!res.ok) {
@@ -65,6 +77,9 @@ export const api = {
     getJson<FoodEventDTO[]>(`/foods?limit=${limit}&offset=${offset}`),
   /** POST /foods — log one food event. */
   createFood: (body: FoodCreateRequest) => postJson<FoodEventDTO>('/foods', body),
+  /** PUT /foods/{id} — replace one food event's fields. */
+  updateFood: (id: number, body: FoodCreateRequest) =>
+    putJson<FoodEventDTO>(`/foods/${id}`, body),
   /** DELETE /foods/{id} — remove one food event. */
   deleteFood: (id: number) => deleteJson(`/foods/${id}`),
 }

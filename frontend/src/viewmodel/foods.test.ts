@@ -3,7 +3,9 @@ import type { FoodTypeDTO } from '../api/client'
 import {
   COFFEE_FOOD_ID,
   copyIntoForm,
+  editFormFromFood,
   filterFoodTypes,
+  formsEqual,
   initialFormState,
   nowDateTime,
   resetFormKeepingDateTime,
@@ -127,6 +129,45 @@ describe('copyIntoForm', () => {
       qty: 1,
       details: 'power smoothie',
     })
+  })
+})
+
+describe('editFormFromFood', () => {
+  it('keeps the row’s own date/time (split from its start)', () => {
+    expect(
+      editFormFromFood({
+        start: '2026-06-19T08:30:00',
+        foodId: 9,
+        qty: 3,
+        details: 'oatmeal',
+      }),
+    ).toEqual({ date: '2026-06-19', time: '08:30', foodId: 9, qty: 3, details: 'oatmeal' })
+  })
+
+  it('falls back to now when the row has no start', () => {
+    expect(
+      editFormFromFood({ start: null, foodId: 1, qty: 2, details: '' }, new Date(2026, 5, 19, 7, 4)),
+    ).toEqual({ date: '2026-06-19', time: '07:04', foodId: 1, qty: 2, details: '' })
+  })
+})
+
+describe('formsEqual', () => {
+  const base: FoodFormState = {
+    date: '2026-06-19',
+    time: '08:30',
+    foodId: 1,
+    qty: 2,
+    details: 'x',
+  }
+
+  it('is true for identical field values', () => {
+    expect(formsEqual(base, { ...base })).toBe(true)
+  })
+
+  it('is false when any field differs', () => {
+    expect(formsEqual(base, { ...base, qty: 3 })).toBe(false)
+    expect(formsEqual(base, { ...base, time: '08:31' })).toBe(false)
+    expect(formsEqual(base, { ...base, details: '' })).toBe(false)
   })
 })
 

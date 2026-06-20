@@ -129,6 +129,82 @@ def test_create_food_bad_food_id_maps_to_400(client, app, monkeypatch):
     assert response.status_code == 400
 
 
+def test_update_food_returns_updated_row(client, app, monkeypatch):
+    _override_db(app)
+    monkeypatch.setattr(
+        foods_router.foods_queries,
+        "fetch_food_by_id",
+        lambda db, food_event_id: {
+            "id": food_event_id,
+            "start_ts": datetime(2026, 6, 19, 9, 0),
+            "end_ts": None,
+            "food_id": 3,
+            "qty": 4,
+            "details": "updated",
+            "food_name": "Egg",
+            "food_type": "breakfast",
+            "qualifiers": None,
+            "score": 1,
+        },
+    )
+    captured = {}
+
+    def fake_update(db, food_event_id, start_ts, food_id, qty, details):
+        captured.update(
+            id=food_event_id, start_ts=start_ts, food_id=food_id, qty=qty, details=details
+        )
+        return 1
+
+    monkeypatch.setattr(foods_router.foods_queries, "update_food", fake_update)
+
+    response = client.put(
+        "/foods/7",
+        json={"start_ts": "2026-06-19T09:00:00", "food_id": 3, "qty": 4, "details": "updated"},
+    )
+
+    assert response.status_code == 200
+    assert captured["id"] == 7
+    assert captured["food_id"] == 3
+    body = response.json()
+    assert body["qty"] == 4
+    assert body["food"]["name"] == "Egg"
+
+
+def test_update_missing_food_returns_404(client, app, monkeypatch):
+    _override_db(app)
+    monkeypatch.setattr(
+        foods_router.foods_queries, "fetch_food_by_id", lambda db, food_event_id: None
+    )
+
+    response = client.put(
+        "/foods/999",
+        json={"start_ts": "2026-06-19T09:00:00", "food_id": 3, "qty": 1},
+    )
+
+    assert response.status_code == 404
+
+
+def test_update_food_bad_food_id_maps_to_400(client, app, monkeypatch):
+    _override_db(app)
+    monkeypatch.setattr(
+        foods_router.foods_queries,
+        "fetch_food_by_id",
+        lambda db, food_event_id: {"id": food_event_id},
+    )
+
+    def raise_integrity(db, *a, **k):
+        raise mariadb.IntegrityError("FK violation")
+
+    monkeypatch.setattr(foods_router.foods_queries, "update_food", raise_integrity)
+
+    response = client.put(
+        "/foods/7",
+        json={"start_ts": "2026-06-19T09:00:00", "food_id": 999, "qty": 1},
+    )
+
+    assert response.status_code == 400
+
+
 def test_delete_food_returns_204(client, app, monkeypatch):
     _override_db(app)
     monkeypatch.setattr(foods_router.foods_queries, "delete_food", lambda db, fid: 1)
@@ -191,6 +267,20 @@ def test_foods_crud_round_trip(_db_ready, client, app):
         list_response = client.get("/foods?limit=50&offset=0")
         assert list_response.status_code == 200
         assert any(f["id"] == created_id for f in list_response.json())
+
+        # update in place
+        update_response = client.put(
+            f"/foods/{created_id}",
+            json={
+                "start_ts": "2099-06-02T09:15:00",
+                "food_id": food_type_id,
+                "qty": 5,
+                "details": "edited",
+            },
+        )
+        assert update_response.status_code == 200
+        assert update_response.json()["qty"] == 5
+        assert update_response.json()["details"] == "edited"
 
         # delete
         delete_response = client.delete(f"/foods/{created_id}")

@@ -455,6 +455,12 @@
   border-bottom: none;
 }
 
+/* The row currently loaded into the form for editing. */
+.recent-row.editing {
+  background: var(--panel-hover);
+  box-shadow: inset 2px 0 0 var(--text-muted);
+}
+
 .recent-date {
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);

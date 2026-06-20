@@ -1,8 +1,16 @@
 import { useState } from 'react'
 import type { FoodEventDTO } from '../api/client'
-import { useCreateFood, useDeleteFood, useFoodTypes, useRecentFoods } from '../api/queries'
+import {
+  useCreateFood,
+  useDeleteFood,
+  useFoodTypes,
+  useRecentFoods,
+  useUpdateFood,
+} from '../api/queries'
 import {
   copyIntoForm,
+  editFormFromFood,
+  formsEqual,
   initialFormState,
   resetFormKeepingDateTime,
   toStartTs,
@@ -28,6 +36,7 @@ export function FoodsEntry({ onClose }: FoodsEntryProps) {
   const [page, setPage] = useState(0)
   const { data: recent = [], isLoading: recentLoading } = useRecentFoods(page)
   const createFood = useCreateFood()
+  const updateFood = useUpdateFood()
   const deleteFood = useDeleteFood()
 
   const [form, setForm] = useState<FoodFormState>(() => initialFormState())
@@ -35,6 +44,15 @@ export function FoodsEntry({ onClose }: FoodsEntryProps) {
   // auto-prefilled now. Drives whether Copy refreshes the timestamp to now or
   // preserves the chosen (e.g. past) time.
   const [dateTimeDirty, setDateTimeDirty] = useState(false)
+  // Edit mode: the id of the row being edited (null = add mode) plus the form
+  // values it was loaded with, so Update stays disabled until something changes.
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editBaseline, setEditBaseline] = useState<FoodFormState | null>(null)
+
+  function exitEditMode() {
+    setEditingId(null)
+    setEditBaseline(null)
+  }
 
   function patch(p: Partial<FoodFormState>) {
     setForm((f) => ({ ...f, ...p }))
@@ -47,15 +65,28 @@ export function FoodsEntry({ onClose }: FoodsEntryProps) {
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault()
-    createFood.mutate(
-      {
-        start_ts: toStartTs(form.date, form.time),
-        food_id: form.foodId,
-        qty: form.qty,
-        details: form.details || null,
-      },
-      { onSuccess: () => setForm((f) => resetFormKeepingDateTime(f)) },
-    )
+    const body = {
+      start_ts: toStartTs(form.date, form.time),
+      food_id: form.foodId,
+      qty: form.qty,
+      details: form.details || null,
+    }
+    if (editingId == null) {
+      // Add: keep the date/time for fast multi-entry at one timestamp.
+      createFood.mutate(body, { onSuccess: () => setForm((f) => resetFormKeepingDateTime(f)) })
+    } else {
+      // Update: write the change, then return to a fresh add-mode form.
+      updateFood.mutate(
+        { id: editingId, body },
+        {
+          onSuccess: () => {
+            setForm(initialFormState())
+            setDateTimeDirty(false)
+            exitEditMode()
+          },
+        },
+      )
+    }
   }
 
   function onCopy(food: FoodEventDTO) {
@@ -71,8 +102,27 @@ export function FoodsEntry({ onClose }: FoodsEntryProps) {
         { keepDateTime: dateTimeDirty },
       ),
     )
-    // dirty stays as-is: a preserved (dirty) time is still user-chosen; a
-    // refreshed (pristine) time is a fresh now, i.e. still pristine.
+    // Copy always produces an add-mode form (even if we were mid-edit). dirty
+    // stays as-is: a preserved (dirty) time is still user-chosen; a refreshed
+    // (pristine) time is a fresh now, i.e. still pristine.
+    exitEditMode()
+  }
+
+  function onEdit(food: FoodEventDTO) {
+    if (typeof food.id !== 'number') return
+    const foodId = typeof food.food?.id === 'number' ? food.food.id : form.foodId
+    const next = editFormFromFood({
+      start: food.start,
+      foodId,
+      qty: typeof food.qty === 'number' ? food.qty : 1,
+      details: food.details ?? '',
+    })
+    setForm(next)
+    setEditBaseline(next)
+    setEditingId(food.id)
+    // The loaded timestamp is the row's own (not now), so treat it as a
+    // user-chosen time for any subsequent Copy.
+    setDateTimeDirty(true)
   }
 
   function onDelete(food: FoodEventDTO) {
@@ -83,6 +133,13 @@ export function FoodsEntry({ onClose }: FoodsEntryProps) {
 
   // The page returned fewer than a full page → there's nothing after it.
   const hasMore = recent.length === PAGE_SIZE
+
+  const editing = editingId != null
+  // Update is disabled until the form differs from the row it was loaded with.
+  const noEditChanges = editing && editBaseline != null && formsEqual(form, editBaseline)
+  const submitDisabled = editing
+    ? noEditChanges || updateFood.isPending
+    : createFood.isPending
 
   return (
     <div className="foods-entry">
@@ -140,8 +197,8 @@ export function FoodsEntry({ onClose }: FoodsEntryProps) {
           />
         </div>
         <div className="foods-form-actions">
-          <button type="submit" className="primary-btn" disabled={createFood.isPending}>
-            Submit
+          <button type="submit" className="primary-btn" disabled={submitDisabled}>
+            {editing ? 'Update' : 'Submit'}
           </button>
           <button type="button" className="nav-btn-wide" onClick={onClose}>
             Cancel
@@ -149,14 +206,18 @@ export function FoodsEntry({ onClose }: FoodsEntryProps) {
         </div>
       </form>
 
-      {createFood.isError && <p className="error">Failed to add food.</p>}
+      {(createFood.isError || updateFood.isError) && (
+        <p className="error">Failed to save food.</p>
+      )}
 
       <RecentFoodsList
         foods={recent}
         page={page}
         hasMore={hasMore}
         isLoading={recentLoading}
+        editingId={editingId}
         onPage={(delta) => setPage((p) => Math.max(0, p + delta))}
+        onEdit={onEdit}
         onCopy={onCopy}
         onDelete={onDelete}
       />

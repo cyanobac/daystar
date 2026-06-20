@@ -88,6 +88,25 @@ def insert_food(
         return cur.lastrowid
 
 
+def update_food(
+    session: DbSession,
+    food_event_id: int,
+    start_ts: datetime,
+    food_id: int,
+    qty: int,
+    details: str | None,
+) -> int:
+    """Update one food event in place; return the affected row count."""
+    return session.execute(
+        """
+        UPDATE foods
+        SET start_ts = ?, food_id = ?, qty = ?, details = ?
+        WHERE id = ?
+        """,
+        (start_ts, food_id, qty, details, food_event_id),
+    )
+
+
 def delete_food(session: DbSession, food_event_id: int) -> int:
     """Delete one food event by id; return the affected row count."""
     return session.execute("DELETE FROM foods WHERE id = ?", (food_event_id,))

@@ -88,7 +88,8 @@ directory. Run Oura daily (cheap API) and Apple every few days (manual export).
      `api/schemas.py:BundleResponse` contract in OpenAPI.
    - `routers/foods.py` → the foods quick-entry CRUD (the first user data-entry
      path): `GET /food-types`, `GET /foods?limit=&offset=`, `POST /foods` (201,
-     bad `food_id` → 400), `DELETE /foods/{id}` (204/404). DB helpers live in
+     bad `food_id` → 400), `PUT /foods/{id}` (200; 404/400), `DELETE /foods/{id}`
+     (204/404). DB helpers live in
      `api/foods_queries.py` (session-first, reusing the `foods JOIN food_types` +
      signed-TINYINT score cast from `bundler/queries.py`); responses reuse
      `bundler/normalize.py:normalize_food_event` and the `FoodTypeDTO` /
@@ -145,9 +146,9 @@ Structure (`frontend/src/`):
 - `api/` — `client.ts` (fetch + contract type re-exports; `getJson`/`postJson`/
   `deleteJson` + the `food*` methods), `queries.ts` (TanStack hooks: `useDays`,
   `useBundle`, `useBundleWindow` (multi-day `useQueries`), neighbor prefetch;
-  foods: `useFoodTypes`/`useRecentFoods` + the `useCreateFood`/`useDeleteFood`
-  **mutations**, which invalidate `foods-recent` **and** `['bundle', …]` so the
-  timeline + chips refresh), `types.gen.ts` (generated).
+  foods: `useFoodTypes`/`useRecentFoods` + the `useCreateFood`/`useUpdateFood`/
+  `useDeleteFood` **mutations**, which invalidate `foods-recent` **and**
+  `['bundle', …]` so the timeline + chips refresh), `types.gen.ts` (generated).
 - `state/` — `viewWindow.ts` (pure, tested): view-mode + offset math
   (`windowMinutes`, `centeringOffsetMin`, `clampOffsetHours`, `effectiveAnchor`,
   `windowDates`) and the `ViewWindow` type.
@@ -173,13 +174,15 @@ Structure (`frontend/src/`):
   flex-filled chart card so the chart fills the viewport).
 - `components/` (`DayHeader` incl. 24/36/48h selector + ±offset controls + theme
   toggle, `SummaryChips`; **foods quick-entry**: `FoodsEntry` (the full-screen
-  log form + paged recent list), `FoodCombobox` (searchable, from-scratch picker
-  with keyboard nav), `RecentFoodsList`), `hooks/` (`useDayNavigation`,
+  log form + paged recent list; rows **Edit** (load into the form, Submit→Update,
+  disabled until changed) / **Delete** / **Copy**), `FoodCombobox` (searchable,
+  from-scratch picker with keyboard nav), `RecentFoodsList`), `hooks/`
+  (`useDayNavigation`,
   `useKeyboardNav`), `theme/` (`theme.ts` light/dark palettes, `ThemeProvider.tsx`
   + `themeContext.ts`).
 - `viewmodel/foods.ts` — the tested foods helpers (`nowDateTime`, `toStartTs`,
   `filterFoodTypes` sort+substring, `truncateDetails`, `resetFormKeepingDateTime`,
-  `initialFormState`).
+  `copyIntoForm`, `editFormFromFood`, `formsEqual`, `initialFormState`).
 - `App.tsx` owns the view state: zoom selection, view mode (persisted to
   `localStorage['daystar-viewmode']`), offset (reset to 0 on day change), and
   `showFoodsEntry` (a full-screen swap to the Foods Entry screen, mirroring the
