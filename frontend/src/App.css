@@ -270,6 +270,18 @@
   font-weight: 600;
 }
 
+/* Resume hint shown when the form auto-loads an open session to complete. */
+.entry-hint {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--text-muted);
+  border-radius: 6px;
+}
+
 /* Entry form: a wrapping row of labeled fields + actions. */
 .entry-form {
   display: flex;

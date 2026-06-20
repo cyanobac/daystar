@@ -90,6 +90,8 @@ export const api = {
   /** GET /work-sessions — recent work sessions, newest first, paged. */
   getRecentWorkSessions: (limit: number, offset: number) =>
     getJson<WorkSessionDTO[]>(`/work-sessions?limit=${limit}&offset=${offset}`),
+  /** GET /work-sessions/open — the currently-open session, or null. */
+  getOpenWorkSession: () => getJson<WorkSessionDTO | null>('/work-sessions/open'),
   /** POST /work-sessions — log one work session. */
   createWorkSession: (body: WorkCreateRequest) =>
     postJson<WorkSessionDTO>('/work-sessions', body),

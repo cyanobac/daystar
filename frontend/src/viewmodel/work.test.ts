@@ -8,6 +8,7 @@ import {
   initialWorkFormState,
   resetWorkFormKeepingDateRange,
   toStartEndTs,
+  workEntryInit,
   workFormsEqual,
   type WorkFormState,
 } from './work'
@@ -183,6 +184,50 @@ describe('editWorkFormFromSession', () => {
     expect(form).toMatchObject({ date: '2026-06-19', startTime: '23:30', endTime: '00:30' })
     expect(toStartEndTs(form.date, form.startTime, form.endTime).end_ts).toBe(
       '2026-06-20T00:30:00',
+    )
+  })
+})
+
+describe('workEntryInit', () => {
+  const now = new Date(2026, 5, 19, 14, 5)
+
+  it('returns a fresh add-mode form when there is no open session', () => {
+    expect(workEntryInit(null, now)).toEqual({
+      form: initialWorkFormState(now),
+      editingId: null,
+      editBaseline: null,
+      dateRangeDirty: false,
+    })
+  })
+
+  it('prefills an open session as an edit with End=now (Update enabled)', () => {
+    const init = workEntryInit(
+      { id: 9, start: '2026-06-19T09:00:00', end: null, typeId: 2, details: 'in progress' },
+      now,
+    )
+    expect(init.editingId).toBe(9)
+    expect(init.dateRangeDirty).toBe(true)
+    // Form prefilled with the session's start + End set to now.
+    expect(init.form).toEqual({
+      date: '2026-06-19',
+      startTime: '09:00',
+      endTime: '14:05',
+      typeId: 2,
+      details: 'in progress',
+    })
+    // Baseline keeps the stored blank End, so the form differs immediately
+    // (Update is enabled, not disabled).
+    expect(init.editBaseline).toEqual({
+      date: '2026-06-19',
+      startTime: '09:00',
+      endTime: '',
+      typeId: 2,
+      details: 'in progress',
+    })
+    expect(workFormsEqual(init.form, init.editBaseline!)).toBe(false)
+    // The prefilled End=now completes the session via toStartEndTs.
+    expect(toStartEndTs(init.form.date, init.form.startTime, init.form.endTime).end_ts).toBe(
+      '2026-06-19T14:05:00',
     )
   })
 })

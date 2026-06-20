@@ -122,6 +122,51 @@ export function editWorkFormFromSession(
   }
 }
 
+/** The initial state for the Work Entry screen (add-mode, or resuming an open session). */
+export interface WorkEntryInit {
+  form: WorkFormState
+  editingId: number | null
+  editBaseline: WorkFormState | null
+  dateRangeDirty: boolean
+}
+
+/**
+ * Compute the form's initial state on entering the Work Entry screen. With an
+ * open session (one with no end), prefill it as an **edit** with End set to now,
+ * so a single Update completes it — the baseline keeps the stored blank End, so
+ * Update is enabled immediately. With no open session, a fresh add-mode form.
+ *
+ * (For a session open across days, the Date stays the start day and the next-day
+ * rollover handles spans under 24h; longer ones need the Date adjusted by hand.)
+ */
+export function workEntryInit(
+  openSession: {
+    id: number
+    start: string | null
+    end: string | null
+    typeId: number
+    details: string
+  } | null,
+  now: Date = new Date(),
+): WorkEntryInit {
+  if (!openSession) {
+    return {
+      form: initialWorkFormState(now),
+      editingId: null,
+      editBaseline: null,
+      dateRangeDirty: false,
+    }
+  }
+  const baseline = editWorkFormFromSession(openSession, now) // endTime '' (open)
+  const { time } = nowDateTime(now)
+  return {
+    form: { ...baseline, endTime: time }, // prefill End = now → Update completes it
+    editingId: openSession.id,
+    editBaseline: baseline,
+    dateRangeDirty: true,
+  }
+}
+
 /** Field-wise equality — used to keep the Update button disabled until a change. */
 export function workFormsEqual(a: WorkFormState, b: WorkFormState): boolean {
   return (

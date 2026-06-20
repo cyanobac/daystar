@@ -44,6 +44,17 @@ def list_recent_work_sessions(
     ]
 
 
+# Static path, declared before the dynamic /{work_session_id} routes.
+@router.get("/work-sessions/open", response_model=WorkSessionDTO | None)
+def get_open_work_session(db: Annotated[DbSession, Depends(get_db)]) -> WorkSessionDTO | None:
+    """The currently-open work session (``end_ts`` NULL), or ``null`` if none.
+
+    The entry screen prefills this on open so a single Update completes it.
+    """
+    row = work_queries.fetch_open_work_session(db)
+    return normalize.normalize_work_session(row) if row is not None else None
+
+
 @router.post("/work-sessions", response_model=WorkSessionDTO, status_code=201)
 def create_work_session(
     body: WorkCreateRequest, db: Annotated[DbSession, Depends(get_db)]

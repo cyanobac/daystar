@@ -10,6 +10,7 @@ export const queryKeys = {
   foodsRecent: (limit: number, offset: number) => ['foods-recent', limit, offset] as const,
   workTypes: ['work-types'] as const,
   workRecent: (limit: number, offset: number) => ['work-recent', limit, offset] as const,
+  workOpen: ['work-open'] as const,
 }
 
 /** The day index drives navigation; it rarely changes within a session. */
@@ -151,14 +152,29 @@ export function useRecentWorkSessions(page: number) {
 }
 
 /**
- * Invalidate every cached query touched by a work add/delete: the recent-work
- * pages (so the list refreshes) and the day bundles (so the day view picks up
- * the change once work is rendered there).
+ * The currently-open work session (or null). The Work Entry screen reads this on
+ * open to prefill an in-progress session for completion. Always refetched on
+ * mount (`staleTime: 0`) so a freshly-started session resumes correctly.
+ */
+export function useOpenWorkSession() {
+  return useQuery({
+    queryKey: queryKeys.workOpen,
+    queryFn: api.getOpenWorkSession,
+    staleTime: 0,
+  })
+}
+
+/**
+ * Invalidate every cached query touched by a work add/update/delete: the
+ * recent-work pages (so the list refreshes), the open-session query (so a
+ * started/completed session resumes correctly), and the day bundles (so the day
+ * view picks up the change once work is rendered there).
  */
 function useInvalidateWork() {
   const queryClient = useQueryClient()
   return useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['work-recent'] })
+    queryClient.invalidateQueries({ queryKey: queryKeys.workOpen })
     queryClient.invalidateQueries({ queryKey: ['bundle'] })
   }, [queryClient])
 }
