@@ -95,9 +95,15 @@ def update_food(
     food_id: int,
     qty: int,
     details: str | None,
-) -> int:
-    """Update one food event in place; return the affected row count."""
-    return session.execute(
+) -> dict[str, Any] | None:
+    """Update one food event in place and return the updated row.
+
+    Returns ``None`` when no such id exists (the UPDATE matches nothing) — which
+    the route maps to 404. MariaDB has no ``UPDATE ... RETURNING``, so this reads
+    the row back in the same session; it folds the existence check and the
+    response read into a single helper (UPDATE + SELECT, no separate pre-check).
+    """
+    session.execute(
         """
         UPDATE foods
         SET start_ts = ?, food_id = ?, qty = ?, details = ?
@@ -105,6 +111,7 @@ def update_food(
         """,
         (start_ts, food_id, qty, details, food_event_id),
     )
+    return fetch_food_by_id(session, food_event_id)
 
 
 def delete_food(session: DbSession, food_event_id: int) -> int:
