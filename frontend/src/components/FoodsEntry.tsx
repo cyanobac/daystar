@@ -142,15 +142,15 @@ export function FoodsEntry({ onClose }: FoodsEntryProps) {
     : createFood.isPending
 
   return (
-    <div className="foods-entry">
-      <header className="foods-entry-header">
+    <div className="entry-screen">
+      <header className="entry-header">
         <button className="nav-btn" onClick={onClose} aria-label="Back to day view">
           ←
         </button>
         <h1>Foods Entry</h1>
       </header>
 
-      <form className="foods-form" onSubmit={onSubmit}>
+      <form className="entry-form" onSubmit={onSubmit}>
         <div className="field">
           <label htmlFor="food-date">Date</label>
           <input
@@ -196,7 +196,7 @@ export function FoodsEntry({ onClose }: FoodsEntryProps) {
             onChange={(e) => patch({ details: e.target.value })}
           />
         </div>
-        <div className="foods-form-actions">
+        <div className="entry-form-actions">
           <button type="submit" className="primary-btn" disabled={submitDisabled}>
             {editing ? 'Update' : 'Submit'}
           </button>

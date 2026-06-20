@@ -125,6 +125,31 @@ class FoodCreateRequest(StrictModel):
     details: str | None = None
 
 
+class WorkTypeDTO(StrictModel):
+    """One work-type catalog entry, mirroring the bundle's nested work_type.
+
+    (``item`` → ``name``, ``details`` → ``description`` — see
+    ``bundler/normalize.py:normalize_work_session``.)
+    """
+
+    id: int
+    name: str
+    description: str | None
+
+
+class WorkCreateRequest(StrictModel):
+    """Request body for logging one work session against the catalog.
+
+    ``end_ts`` is optional — a missing end models an open/ongoing session
+    (the column is nullable).
+    """
+
+    start_ts: datetime
+    end_ts: datetime | None = None
+    type_id: int
+    details: str | None = None
+
+
 class NoteDTO(PermissiveModel):
     id: int | str
     timestamp: datetime | None

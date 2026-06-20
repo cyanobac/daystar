@@ -42,7 +42,7 @@ export function RecentFoodsList({
   onDelete,
 }: RecentFoodsListProps) {
   return (
-    <section className="recent-foods">
+    <section className="recent-entries">
       <div className="recent-header">
         <h2>Recent</h2>
         <div className="recent-paging">

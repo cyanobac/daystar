@@ -6,6 +6,7 @@ import { useKeyboardNav } from './hooks/useKeyboardNav'
 import { DayHeader } from './components/DayHeader'
 import { SummaryChips } from './components/SummaryChips'
 import { FoodsEntry } from './components/FoodsEntry'
+import { WorkEntry } from './components/WorkEntry'
 import { DayTimeline } from './chart/DayTimeline'
 import type { TimelineEvent } from './viewmodel/events'
 import { combineBundles } from './viewmodel/combineBundles'
@@ -44,6 +45,7 @@ export default function App() {
   const [offsetHours, setOffsetHours] = useState(0)
   const [selected, setSelected] = useState<TimelineEvent | null>(null)
   const [showFoodsEntry, setShowFoodsEntry] = useState(false)
+  const [showWorkEntry, setShowWorkEntry] = useState(false)
 
   // Persist the view mode across sessions (like the theme).
   useEffect(() => {
@@ -119,11 +121,18 @@ export default function App() {
   if (!days || days.length === 0) return <main className="app">No days with data.</main>
   if (!nav.day || !window) return <main className="app">Loading…</main>
 
-  // Full-screen Foods Entry swap (mirrors the zoom swap): replaces the day view.
+  // Full-screen entry swaps (mirror the zoom swap): replace the day view.
   if (showFoodsEntry) {
     return (
       <main className="app">
         <FoodsEntry onClose={() => setShowFoodsEntry(false)} />
+      </main>
+    )
+  }
+  if (showWorkEntry) {
+    return (
+      <main className="app">
+        <WorkEntry onClose={() => setShowWorkEntry(false)} />
       </main>
     )
   }
@@ -146,8 +155,11 @@ export default function App() {
           />
           <div className="chips-row">
             <SummaryChips summary={primary?.summary} isLoading={primary == null} />
-            <button className="foods-btn" onClick={() => setShowFoodsEntry(true)}>
+            <button className="entry-btn" onClick={() => setShowFoodsEntry(true)}>
               + Foods
+            </button>
+            <button className="entry-btn" onClick={() => setShowWorkEntry(true)}>
+              + Work
             </button>
           </div>
         </>

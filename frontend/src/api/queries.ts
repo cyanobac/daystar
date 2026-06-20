@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { api, type FoodCreateRequest } from './client'
+import { api, type FoodCreateRequest, type WorkCreateRequest } from './client'
 
 // Query-key factory keeps cache keys consistent across hooks and prefetch calls.
 export const queryKeys = {
@@ -8,6 +8,8 @@ export const queryKeys = {
   bundle: (day: string) => ['bundle', day] as const,
   foodTypes: ['food-types'] as const,
   foodsRecent: (limit: number, offset: number) => ['foods-recent', limit, offset] as const,
+  workTypes: ['work-types'] as const,
+  workRecent: (limit: number, offset: number) => ['work-recent', limit, offset] as const,
 }
 
 /** The day index drives navigation; it rarely changes within a session. */
@@ -124,6 +126,67 @@ export function useDeleteFood() {
   const invalidate = useInvalidateFoods()
   return useMutation({
     mutationFn: (id: number) => api.deleteFood(id),
+    onSuccess: invalidate,
+  })
+}
+
+const WORK_PAGE_SIZE = 50
+
+/** The work-type catalog for the picker — static within a session. */
+export function useWorkTypes() {
+  return useQuery({
+    queryKey: queryKeys.workTypes,
+    queryFn: api.getWorkTypes,
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+/** One page (50) of recent work sessions, newest first. `page` steps by 50. */
+export function useRecentWorkSessions(page: number) {
+  const offset = page * WORK_PAGE_SIZE
+  return useQuery({
+    queryKey: queryKeys.workRecent(WORK_PAGE_SIZE, offset),
+    queryFn: () => api.getRecentWorkSessions(WORK_PAGE_SIZE, offset),
+  })
+}
+
+/**
+ * Invalidate every cached query touched by a work add/delete: the recent-work
+ * pages (so the list refreshes) and the day bundles (so the day view picks up
+ * the change once work is rendered there).
+ */
+function useInvalidateWork() {
+  const queryClient = useQueryClient()
+  return useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['work-recent'] })
+    queryClient.invalidateQueries({ queryKey: ['bundle'] })
+  }, [queryClient])
+}
+
+/** Log one work session, then refresh the recent list + day bundles. */
+export function useCreateWorkSession() {
+  const invalidate = useInvalidateWork()
+  return useMutation({
+    mutationFn: (body: WorkCreateRequest) => api.createWorkSession(body),
+    onSuccess: invalidate,
+  })
+}
+
+/** Update one work session in place, then refresh the recent list + day bundles. */
+export function useUpdateWorkSession() {
+  const invalidate = useInvalidateWork()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: WorkCreateRequest }) =>
+      api.updateWorkSession(id, body),
+    onSuccess: invalidate,
+  })
+}
+
+/** Delete one work session, then refresh the recent list + day bundles. */
+export function useDeleteWorkSession() {
+  const invalidate = useInvalidateWork()
+  return useMutation({
+    mutationFn: (id: number) => api.deleteWorkSession(id),
     onSuccess: invalidate,
   })
 }
