@@ -142,6 +142,17 @@ function foodName(f: FoodEventDTO): string {
   return typeof name === 'string' && name ? name : 'Food'
 }
 
+/** A food's quality score (signed int), or null if absent. */
+function foodScore(f: FoodEventDTO): number | null {
+  const score = (f.food as Record<string, unknown>)?.score
+  return typeof score === 'number' ? score : null
+}
+
+/** Format a score as a signed value (e.g. +1, 0, -1). */
+function signed(n: number): string {
+  return n > 0 ? `+${n}` : String(n)
+}
+
 /**
  * Combined popover for a food/coffee point marker: one row per item (clock-time
  * label, "name ×qty — details" value), titled by which kinds it contains.
@@ -154,8 +165,10 @@ export function foodGroupDetail(members: FoodMember[]): EventDetail {
   const rows: DetailRow[] = members.map((m) => {
     const f = m.event
     const qty = typeof f.qty === 'number' && f.qty !== 1 ? ` ×${f.qty}` : ''
+    const score = foodScore(f)
+    const scoreStr = score != null ? ` · score ${signed(score)}` : ''
     const details = f.details ? ` — ${f.details}` : ''
-    return { label: clock(f.start), value: `${foodName(f)}${qty}${details}` }
+    return { label: clock(f.start), value: `${foodName(f)}${qty}${scoreStr}${details}` }
   })
   return { title, rows }
 }

@@ -171,6 +171,25 @@ export function workEntryInit(
   }
 }
 
+/**
+ * Initial Work Entry state for **editing a specific session** (e.g. clicked from
+ * the day view), as opposed to resuming the open session. Loads the row as-is
+ * (its real end, not now) into edit mode.
+ */
+export function workEntryEditInit(
+  session: {
+    id: number
+    start: string | null
+    end: string | null
+    typeId: number
+    details: string
+  },
+  now: Date = new Date(),
+): WorkEntryInit {
+  const form = editWorkFormFromSession(session, now)
+  return { form, editingId: session.id, editBaseline: form, dateRangeDirty: true }
+}
+
 /** Field-wise equality — used to keep the Update button disabled until a change. */
 export function workFormsEqual(a: WorkFormState, b: WorkFormState): boolean {
   return (

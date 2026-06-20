@@ -15,8 +15,13 @@ type WorkoutDTO = components['schemas']['WorkoutDTO']
 type WorkSessionDTO = components['schemas']['WorkSessionDTO']
 type FoodEventDTO = components['schemas']['FoodEventDTO']
 
-const food = (o: Partial<FoodEventDTO> & { name?: string }): FoodEventDTO =>
-  ({ start: o.start, qty: o.qty, details: o.details, food: { name: o.name } }) as unknown as FoodEventDTO
+const food = (o: Partial<FoodEventDTO> & { name?: string; score?: number }): FoodEventDTO =>
+  ({
+    start: o.start,
+    qty: o.qty,
+    details: o.details,
+    food: { name: o.name, score: o.score },
+  }) as unknown as FoodEventDTO
 
 const row = (d: { rows: { label: string; value: string }[] }, label: string) =>
   d.rows.find((r) => r.label === label)?.value
@@ -111,15 +116,23 @@ describe('workDetail', () => {
 })
 
 describe('foodGroupDetail', () => {
-  it('titles a mixed group and lists each item with qty/details', () => {
+  it('titles a mixed group and lists each item with qty/score/details', () => {
     const members: FoodMember[] = [
-      { kind: 'coffee', event: food({ start: '2026-02-26T08:00:00', name: 'Coffee' }) },
-      { kind: 'food', event: food({ start: '2026-02-26T08:05:00', name: 'Eggs', qty: 2, details: 'scrambled' }) },
+      { kind: 'coffee', event: food({ start: '2026-02-26T08:00:00', name: 'Coffee', score: 1 }) },
+      {
+        kind: 'food',
+        event: food({ start: '2026-02-26T08:05:00', name: 'Eggs', qty: 2, score: -1, details: 'scrambled' }),
+      },
     ]
     const d = foodGroupDetail(members)
     expect(d.title).toBe('Food & Coffee')
-    expect(row(d, '08:00')).toBe('Coffee')
-    expect(row(d, '08:05')).toBe('Eggs ×2 — scrambled')
+    expect(row(d, '08:00')).toBe('Coffee · score +1')
+    expect(row(d, '08:05')).toBe('Eggs ×2 · score -1 — scrambled')
+  })
+
+  it('omits the score when absent', () => {
+    const d = foodGroupDetail([{ kind: 'food', event: food({ start: '2026-02-26T08:00:00', name: 'Toast' }) }])
+    expect(row(d, '08:00')).toBe('Toast')
   })
 
   it('titles coffee-only and food-only groups', () => {

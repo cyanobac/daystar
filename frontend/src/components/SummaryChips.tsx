@@ -14,6 +14,8 @@ interface SummaryChipsProps {
   summary: Summary | undefined
   notes: NoteDTO[]
   isLoading: boolean
+  /** Click a note (the chip or a popover row) → edit that note. */
+  onEditNote?: (note: NoteDTO) => void
 }
 
 /** "count (HH:MM)" total sleep across primary + naps + carryover; "0" if none. */
@@ -39,7 +41,7 @@ function countWithMiles(count: number, miles: number): string {
  * strong-color border) so they double as a legend for the events lane, and a
  * count + total (time, or distance for workouts). "—" stands in while loading.
  */
-export function SummaryChips({ summary, notes, isLoading }: SummaryChipsProps) {
+export function SummaryChips({ summary, notes, isLoading, onEditNote }: SummaryChipsProps) {
   const { theme } = useTheme()
   return (
     <div className="chips" aria-busy={isLoading}>
@@ -77,6 +79,7 @@ export function SummaryChips({ summary, notes, isLoading }: SummaryChipsProps) {
         count={summary ? summary.notes.count : null}
         notes={notes}
         accent={theme.note}
+        onEditNote={onEditNote}
       />
       {/* Stress is the background shading, not an event bar -> neutral chip. */}
       <Chip label="Stress" value={titleCase(summary?.stress.dominant_zone)} />
@@ -94,33 +97,53 @@ function Chip({ label, value, accent }: { label: string; value: string; accent?:
   )
 }
 
-/** Notes chip: hovering reveals a popover with every note's text for the day. */
+/**
+ * Notes chip: hovering reveals a popover with every note's text for the day. Each
+ * note row (and the chip body) is clickable to open that note for editing —
+ * clicking the chip body edits the first/most-recent note.
+ */
 function NotesChip({
   count,
   notes,
   accent,
+  onEditNote,
 }: {
   count: number | null
   notes: NoteDTO[]
   accent: string
+  onEditNote?: (note: NoteDTO) => void
 }) {
   const style = { background: tint(accent), border: `2px solid ${accent}` }
   const hasNotes = notes.length > 0
+  const clickable = hasNotes && onEditNote != null
   return (
     <div
-      className={`chip${hasNotes ? ' chip--has-popover' : ''}`}
+      className={`chip${hasNotes ? ' chip--has-popover' : ''}${clickable ? ' chip--clickable' : ''}`}
       style={style}
       tabIndex={hasNotes ? 0 : undefined}
+      onClick={clickable ? () => onEditNote!(notes[0]) : undefined}
     >
       <span className="chip-label">Notes</span>
       <span className="chip-value">{count == null ? '—' : count}</span>
       {hasNotes && (
         <div className="chip-popover" role="tooltip">
           {notes.map((n) => (
-            <div key={String(n.id)} className="chip-popover-note">
+            <button
+              key={String(n.id)}
+              type="button"
+              className="chip-popover-note"
+              onClick={
+                onEditNote
+                  ? (e) => {
+                      e.stopPropagation()
+                      onEditNote(n)
+                    }
+                  : undefined
+              }
+            >
               {n.note_type && <span className="chip-popover-type">{titleCase(n.note_type)}</span>}
               <span>{n.text}</span>
-            </div>
+            </button>
           ))}
         </div>
       )}

@@ -8,6 +8,7 @@ import {
   initialWorkFormState,
   resetWorkFormKeepingDateRange,
   toStartEndTs,
+  workEntryEditInit,
   workEntryInit,
   workFormsEqual,
   type WorkFormState,
@@ -234,6 +235,29 @@ describe('workEntryInit', () => {
     expect(toStartEndTs(init.form.date, init.form.startTime, init.form.endTime).end_ts).toBe(
       '2026-06-19T14:05:00',
     )
+  })
+})
+
+describe('workEntryEditInit', () => {
+  const now = new Date(2026, 5, 19, 14, 5)
+
+  it('loads a closed session as an edit with its real end (baseline == form)', () => {
+    const init = workEntryEditInit(
+      { id: 7, start: '2026-06-19T09:00:00', end: '2026-06-19T11:30:00', typeId: 3, details: 'done' },
+      now,
+    )
+    expect(init.editingId).toBe(7)
+    expect(init.dateRangeDirty).toBe(true)
+    expect(init.form).toEqual({
+      date: '2026-06-19',
+      startTime: '09:00',
+      endTime: '11:30', // the row's real end, not now
+      typeId: 3,
+      details: 'done',
+    })
+    // Loaded as-is, so Update stays disabled until the user changes something.
+    expect(init.editBaseline).toEqual(init.form)
+    expect(workFormsEqual(init.form, init.editBaseline!)).toBe(true)
   })
 })
 
