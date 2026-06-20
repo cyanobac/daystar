@@ -178,10 +178,14 @@ stays locked to the contract via TS types **codegen'd from `/openapi.json`** wit
 
 The view is one ECharts instance: **four stacked grids on a shared circadian
 X-axis** — hypnogram, HR, HRV (line lanes) and an events lane of overlapping
-precedence-ordered bars — with full-height stress shading and a linked crosshair.
-**Dark mode is the default** (toggle in the header); **hovering** an event shows
-its detail; **clicking** an event **zooms** into its time window (only the lanes
-relevant to its kind, day chrome hidden). The window can be **widened** (24h / 36h
+precedence-ordered bars (**Work** drawn first/underneath, then sleep < meditation
+< run < walk) plus on-top **Food/Coffee point markers** (`F`/`C` glyphs, merged
+when logged within 15 min, combined popover) — with full-height stress shading and
+a linked crosshair. **Dark mode is the default** (toggle in the header);
+**hovering** an event/marker shows its detail; **clicking** a *zoomable* event
+(sleep/meditation/run/walk) **zooms** into its time window (only the lanes relevant
+to its kind, day chrome hidden) — Work bars and Food/Coffee markers are
+**hover-only**. The window can be **widened** (24h / 36h
 / 48h, centered on the selected day) and **offset** earlier/later (±3h steps,
 clamped ±12h) to frame a sleep that crosses the 04:00 boundary — a **`ViewWindow
 { anchor, minutes }`** (from `state/viewWindow.ts`) is threaded to the builders
@@ -221,8 +225,10 @@ Structure (`frontend/src/`):
   `*.test.ts`: `circadian.ts` (minutes-from-anchor + axis labels; ECharts never
   sees timestamps), `series.ts` (`expandSeries`; `buildMergedHr`/`buildMergedHrv` —
   Option C highest-resolution-wins merge), `hypnogram.ts` (stepped sleep stages),
-  `events.ts` (precedence-ordered `TimelineEvent`s with raw ts + detail),
-  `eventDetails.ts` (per-kind `{title, rows}`, durations HH:MM), `stress.ts`,
+  `events.ts` (precedence-ordered `TimelineEvent` bars incl. Work + `buildFoodMarkers`
+  food/coffee `PointMarker`s merged within 15 min; `isZoomableKind` gate),
+  `eventDetails.ts` (per-kind `{title, rows}` incl. `workDetail`/`foodGroupDetail`,
+  durations HH:MM), `stress.ts`,
   `combineBundles.ts` (merge N adjacent-day bundles for a multi-day window),
   `format.ts`. Builders take an explicit `anchor: Date` (+ window width for the
   clamped ones), not `bundle.day_start`. **Theme-agnostic** — returns
@@ -238,7 +244,10 @@ Structure (`frontend/src/`):
   tree-shaken instance; a `ResizeObserver` (`hooks/useElementSize.ts`) measures the
   flex-filled chart card so the chart fills the viewport).
 - `components/` (`DayHeader` incl. 24/36/48h selector + ±offset controls + theme
-  toggle, `SummaryChips`; **foods quick-entry**: `FoodsEntry` (the full-screen
+  toggle, `SummaryChips` — Sleep/Meditation/Workouts/**Work**/**Foods**/**Coffee**/
+  **Notes**/Stress chips doubling as the events-lane legend; the **Notes** chip has
+  a CSS hover popover (`.chip-popover`) showing the day's note text(s); **foods
+  quick-entry**: `FoodsEntry` (the full-screen
   log form + paged recent list; rows **Edit** (load into the form, Submit→Update,
   disabled until changed) / **Delete** / **Copy**), `FoodCombobox` (searchable,
   from-scratch picker with keyboard nav), `RecentFoodsList`; the parallel **work

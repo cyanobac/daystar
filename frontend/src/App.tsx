@@ -212,7 +212,11 @@ export default function App() {
             onResetOffset={() => setOffsetHours(0)}
           />
           <div className="chips-row">
-            <SummaryChips summary={primary?.summary} isLoading={primary == null} />
+            <SummaryChips
+              summary={primary?.summary}
+              notes={primary?.notes ?? []}
+              isLoading={primary == null}
+            />
             {fetching && <span className="fetch-status">Fetching data…</span>}
             {fetchError && <span className="fetch-status error">Fetch failed: {fetchError}</span>}
             <button className="entry-btn" onClick={() => setShowFoodsEntry(true)}>

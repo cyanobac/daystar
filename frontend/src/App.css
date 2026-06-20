@@ -268,6 +268,49 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Notes chip popover: revealed on hover/focus, mirroring the chart tooltip. */
+.chip--has-popover {
+  position: relative;
+  cursor: default;
+}
+
+.chip-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  display: none;
+  min-width: 200px;
+  max-width: 360px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.chip--has-popover:hover .chip-popover,
+.chip--has-popover:focus-within .chip-popover {
+  display: block;
+}
+
+.chip-popover-note + .chip-popover-note {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.chip-popover-type {
+  margin-right: 6px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
 /* Chips row: the existing chips + a right-justified Foods button. */
 .chips-row {
   display: flex;

@@ -8,6 +8,14 @@ import { formatHoursMinutes, titleCase } from './format'
 type SleepDTO = components['schemas']['SleepDTO']
 type SessionDTO = components['schemas']['SessionDTO']
 type WorkoutDTO = components['schemas']['WorkoutDTO']
+type WorkSessionDTO = components['schemas']['WorkSessionDTO']
+type FoodEventDTO = components['schemas']['FoodEventDTO']
+
+/** One member of a food/coffee point marker (see viewmodel/events.ts). */
+export interface FoodMember {
+  kind: 'food' | 'coffee'
+  event: FoodEventDTO
+}
 
 export interface DetailRow {
   label: string
@@ -113,4 +121,41 @@ export function workoutDetail(w: WorkoutDTO): EventDetail {
   pushNum(rows, 'Avg HR', metricNum(m, 'avg_hr'), 'bpm')
   pushNum(rows, 'Max HR', metricNum(m, 'max_hr'), 'bpm')
   return { title: w.type ? titleCase(w.type) : 'Workout', rows }
+}
+
+/** A null end means an open/ongoing work session — show the start then "…". */
+function workTimeRow(start: string | null, end: string | null): DetailRow {
+  return end ? timeRow(start, end) : { label: 'Time', value: `${clock(start)}–…` }
+}
+
+export function workDetail(w: WorkSessionDTO): EventDetail {
+  const name = (w.work_type as Record<string, unknown>)?.name
+  const rows: DetailRow[] = [workTimeRow(w.start, w.end)]
+  pushDur(rows, 'Duration', spanSeconds(w.start, w.end))
+  pushText(rows, 'Details', w.details ?? null)
+  return { title: typeof name === 'string' && name ? titleCase(name) : 'Work', rows }
+}
+
+/** Pull a food event's display name off the permissive nested `food` object. */
+function foodName(f: FoodEventDTO): string {
+  const name = (f.food as Record<string, unknown>)?.name
+  return typeof name === 'string' && name ? name : 'Food'
+}
+
+/**
+ * Combined popover for a food/coffee point marker: one row per item (clock-time
+ * label, "name ×qty — details" value), titled by which kinds it contains.
+ */
+export function foodGroupDetail(members: FoodMember[]): EventDetail {
+  const hasFood = members.some((m) => m.kind === 'food')
+  const hasCoffee = members.some((m) => m.kind === 'coffee')
+  const title =
+    hasFood && hasCoffee ? 'Food & Coffee' : hasCoffee ? 'Coffee' : 'Food'
+  const rows: DetailRow[] = members.map((m) => {
+    const f = m.event
+    const qty = typeof f.qty === 'number' && f.qty !== 1 ? ` ×${f.qty}` : ''
+    const details = f.details ? ` — ${f.details}` : ''
+    return { label: clock(f.start), value: `${foodName(f)}${qty}${details}` }
+  })
+  return { title, rows }
 }

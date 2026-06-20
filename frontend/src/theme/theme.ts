@@ -25,6 +25,8 @@ export interface Theme {
   mode: ThemeMode
   /** Event-bar accents, shared by chart bars and the summary chips. */
   event: Record<EventKind, string>
+  /** Notes chip accent (notes aren't on the events lane, so not an EventKind). */
+  note: string
   /** Stress zone band fills (keys match KNOWN_STRESS_ZONES in viewmodel/stress). */
   stress: Record<string, string>
   /** ECharts chrome that has no access to CSS variables. */
@@ -39,7 +41,11 @@ export const lightTheme: Theme = {
     meditation: '#27ae60', // green
     run: '#dd6b20', // orange
     walk: '#ed8936', // lighter orange
+    work: '#607d8b', // slate (lowest-precedence background bar)
+    food: '#9b59b6', // amethyst (F marker)
+    coffee: '#795548', // brown (C marker)
   },
+  note: '#16a085', // teal (Notes chip)
   stress: {
     restored: '#cdcde7', // blue
     relaxed: '#f0e8ff', // purple
@@ -66,6 +72,7 @@ export const darkTheme: Theme = {
   // Event accents reuse the light-mode values — the brightened variants read too
   // hot on a dark surface, and these saturated colors hold up fine on dark.
   event: lightTheme.event,
+  note: lightTheme.note,
   stress: {
     restored: '#383d4d', // muted slate-blue
     relaxed: '#3b3849', // muted slate-purple

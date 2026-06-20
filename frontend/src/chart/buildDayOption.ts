@@ -7,7 +7,7 @@ import type {
 import type { BundleResponse } from '../api/client'
 import type { Theme } from '../theme/theme'
 import { buildMergedHr, buildMergedHrv } from '../viewmodel/series'
-import type { TimelineEvent } from '../viewmodel/events'
+import type { PointMarker, TimelineEvent } from '../viewmodel/events'
 import type { EventDetail } from '../viewmodel/eventDetails'
 import { buildStressIntervals } from '../viewmodel/stress'
 import { buildHypnogram, STAGE_LABELS } from '../viewmodel/hypnogram'
@@ -24,6 +24,9 @@ import {
 } from './chartShared'
 
 const EVENT_BAR_HEIGHT = 16
+// Food/coffee point markers: small rounded glyph chips drawn on top of the bars.
+const MARKER_CHIP_W = 14
+const MARKER_CHIP_H = 16
 
 /** Render an event's detail (title + rows) as tooltip HTML. */
 function eventTooltipHtml(detail: EventDetail): string {
@@ -85,6 +88,7 @@ export function buildDayOption(
   bundle: BundleResponse,
   theme: Theme,
   events: TimelineEvent[],
+  markers: PointMarker[],
   window: ViewWindow,
   height: number = CHART_HEIGHT,
 ): EChartsOption {
@@ -154,6 +158,48 @@ export function buildDayOption(
         },
       })
     }
+    return { type: 'group', children } as unknown as CustomSeriesRenderItemReturn
+  }
+
+  // Food/coffee point markers: one data item per group, positioned at atMin. The
+  // renderer reads the group's members from the closure (via dataIndex) and draws
+  // each glyph as a small colored chip side-by-side, centered on the marker's x.
+  const markerData = markers.map((m) => ({ value: [m.atMin, m.atMin] }))
+  const renderMarker = (
+    params: CustomSeriesRenderItemParams,
+    api: CustomSeriesRenderItemAPI,
+  ): CustomSeriesRenderItemReturn => {
+    const m = markers[params.dataIndex]
+    if (!m) return { type: 'group', children: [] } as unknown as CustomSeriesRenderItemReturn
+    const cx = api.coord([api.value(0) as number, 0])[0]
+    const cs = params.coordSys as unknown as { y: number; height: number }
+    const cyTop = cs.y + cs.height / 2 - MARKER_CHIP_H / 2
+    const cyMid = cs.y + cs.height / 2
+    const total = m.members.length * MARKER_CHIP_W
+    const x0 = cx - total / 2
+    const children = m.members.flatMap((member, i) => {
+      const x = x0 + i * MARKER_CHIP_W
+      return [
+        {
+          type: 'rect',
+          shape: { x, y: cyTop, width: MARKER_CHIP_W - 1, height: MARKER_CHIP_H, r: 3 },
+          style: { fill: theme.event[member.kind] },
+        },
+        {
+          type: 'text',
+          style: {
+            text: member.glyph,
+            x: x + (MARKER_CHIP_W - 1) / 2,
+            y: cyMid,
+            textAlign: 'center',
+            textVerticalAlign: 'middle',
+            fill: c.glyphText,
+            fontSize: 11,
+            fontWeight: 'bold',
+          },
+        },
+      ]
+    })
     return { type: 'group', children } as unknown as CustomSeriesRenderItemReturn
   }
 
@@ -269,6 +315,22 @@ export function buildDayOption(
           formatter: (p) => {
             const e = events[(p as { dataIndex: number }).dataIndex]
             return e ? eventTooltipHtml(e.detail) : ''
+          },
+        },
+      },
+      {
+        type: 'custom',
+        name: 'Markers',
+        xAxisIndex: 2,
+        yAxisIndex: 2,
+        data: markerData,
+        renderItem: renderMarker,
+        z: 3, // above the event bars
+        tooltip: {
+          trigger: 'item',
+          formatter: (p) => {
+            const m = markers[(p as { dataIndex: number }).dataIndex]
+            return m ? eventTooltipHtml(m.detail) : ''
           },
         },
       },
