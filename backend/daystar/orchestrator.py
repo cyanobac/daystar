@@ -19,6 +19,7 @@ import os
 from datetime import date
 
 from daystar.assembler.apple import assemble_apple
+from daystar.assembler.common import serialize_for_json
 from daystar.assembler.oura import assemble_oura
 from daystar.bundler import queries
 from daystar.core.database import DbSession, transaction
@@ -33,7 +34,10 @@ ALL_SOURCES = ("oura", "apple", "stress")
 
 
 def _import_oura(session: DbSession, day_str: str, *, force: bool) -> None:
-    payloads = assemble_oura(day_str, day_str)
+    # The importers consume the JSON-on-disk shape (datetimes as ISO strings, see
+    # assembler/runner.write_payloads), so serialize the in-memory payload the
+    # same way before handing it over — we just skip the file round-trip.
+    payloads = serialize_for_json(assemble_oura(day_str, day_str))
     for key, payload in payloads.items():
         day = date.fromisoformat(key)
         import_sleeps(session, day, payload, do_delete=force)
@@ -43,7 +47,7 @@ def _import_oura(session: DbSession, day_str: str, *, force: bool) -> None:
 
 def _import_apple(session: DbSession, day_str: str, *, force: bool) -> None:
     try:
-        payloads = assemble_apple(day_str, day_str, workouts_dir())
+        payloads = serialize_for_json(assemble_apple(day_str, day_str, workouts_dir()))
     except FileNotFoundError:
         # No local Apple export at all — a successful empty attempt.
         logger.debug("no Apple export found under %s", workouts_dir())
