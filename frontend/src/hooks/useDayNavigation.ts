@@ -1,48 +1,71 @@
-import { useMemo, useState } from 'react'
-import type { DayIndexEntry } from '../api/client'
+import { useState } from 'react'
 
 export interface DayNavigation {
-  /** The currently selected circadian day (YYYY-MM-DD), or null before load. */
-  day: string | null
-  /** The previous/next days *that have data*, or null at the ends. */
-  prevDay: string | null
+  /** The currently selected circadian day (YYYY-MM-DD). Defaults to today. */
+  day: string
+  /** The previous calendar day (always available). */
+  prevDay: string
+  /** The next calendar day, or null when `day` is today (clamped to no future). */
   nextDay: string | null
   goPrev: () => void
   goNext: () => void
   select: (day: string) => void
 }
 
+function pad(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+function toISO(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
 /**
- * Selection + prev/next over the ordered `/days` index. Because `/days` only
- * lists days with data, stepping by array index automatically lands on the next
- * day that has data. The effective day is *derived* during render: an explicit
- * selection if it's still in the list, otherwise the most recent day (so it
- * defaults sensibly and self-heals if the index changes).
+ * The circadian day `now` falls in. The circadian day runs 04:00→04:00, so any
+ * wall-clock time before 04:00 still belongs to the previous calendar day.
  */
-export function useDayNavigation(days: DayIndexEntry[] | undefined): DayNavigation {
-  const [selected, setSelected] = useState<string | null>(null)
+export function circadianToday(now: Date = new Date()): string {
+  const d = new Date(now)
+  if (d.getHours() < 4) d.setDate(d.getDate() - 1)
+  return toISO(d)
+}
 
-  const day = useMemo(() => {
-    if (!days || days.length === 0) return null
-    if (selected != null && days.some((d) => d.date === selected)) return selected
-    return days[days.length - 1].date
-  }, [days, selected])
+/** Shift an ISO day string by whole calendar days (handles month/year rollover). */
+export function shiftDay(day: string, delta: number): string {
+  const [y, m, d] = day.split('-').map(Number)
+  const dt = new Date(y, m - 1, d)
+  dt.setDate(dt.getDate() + delta)
+  return toISO(dt)
+}
 
-  const { prevDay, nextDay } = useMemo(() => {
-    if (!days || day == null) return { prevDay: null, nextDay: null }
-    const i = days.findIndex((d) => d.date === day)
-    return {
-      prevDay: i > 0 ? days[i - 1].date : null,
-      nextDay: i >= 0 && i < days.length - 1 ? days[i + 1].date : null,
-    }
-  }, [days, day])
+/** Never allow a day past today's circadian day. */
+export function clampToToday(day: string, today: string): string {
+  return day > today ? today : day
+}
+
+/**
+ * Free-form calendar navigation: defaults to today, steps by ±1 calendar day,
+ * and lets the header date picker jump to any past day. Unlike the old
+ * index-over-`/days` scheme, this is no longer gated to days that already have
+ * data — landing on a data-less day triggers an on-demand fetch (see App). The
+ * future is clamped: `nextDay` is null on today and `select` can't go past it.
+ */
+export function useDayNavigation(): DayNavigation {
+  const today = circadianToday()
+  const [selected, setSelected] = useState<string>(today)
+
+  const day = clampToToday(selected, today)
+  const prevDay = shiftDay(day, -1)
+  const nextDay = day >= today ? null : shiftDay(day, 1)
 
   return {
     day,
     prevDay,
     nextDay,
-    goPrev: () => prevDay && setSelected(prevDay),
-    goNext: () => nextDay && setSelected(nextDay),
-    select: setSelected,
+    goPrev: () => setSelected(prevDay),
+    goNext: () => {
+      if (nextDay) setSelected(nextDay)
+    },
+    select: (d: string) => setSelected(clampToToday(d, today)),
   }
 }

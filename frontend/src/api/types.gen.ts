@@ -84,6 +84,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/days/{day}/ensure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ensure Status
+         * @description Return the status of the on-demand fetch job for a day (``idle`` if none).
+         */
+        get: operations["ensure_status_days__day__ensure_get"];
+        put?: never;
+        /**
+         * Ensure Day
+         * @description Start a background assemble+import for a day; poll GET for completion.
+         *
+         *     Re-fetches sources that are missing for the day (or all three when
+         *     ``force``). If a job is already running for the day, its current status is
+         *     returned untouched. Future circadian days are rejected.
+         */
+        post: operations["ensure_day_days__day__ensure_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/food-types": {
         parameters: {
             query?: never;
@@ -355,6 +383,46 @@ export interface components {
              */
             date: string;
             sources: components["schemas"]["Sources"];
+        };
+        /**
+         * EnsureRequest
+         * @description Body for POST /days/{day}/ensure.
+         */
+        EnsureRequest: {
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
+        };
+        /**
+         * EnsureStatusResponse
+         * @description Status of the on-demand assemble+import job for one circadian day.
+         */
+        EnsureStatusResponse: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "idle" | "running" | "done" | "error";
+            /** Fetched */
+            fetched?: string[];
+            sources?: components["schemas"]["Sources"] | null;
+            /** Error */
+            error?: string | null;
+            /** Errors */
+            errors?: {
+                [key: string]: string;
+            };
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
         };
         /**
          * FoodCreateRequest
@@ -910,6 +978,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Summary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ensure_status_days__day__ensure_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnsureStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ensure_day_days__day__ensure_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnsureRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnsureStatusResponse"];
                 };
             };
             /** @description Validation Error */

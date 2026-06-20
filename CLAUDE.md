@@ -85,7 +85,30 @@ directory. Run Oura daily (cheap API) and Apple every few days (manual export).
    - `routers/days.py` → `GET /days`, `GET /days/{day}/bundle`, and
      `GET /days/{day}/summary`. Data endpoints build bundles **on demand** via
      `build_bundle(day, session=db)` and expose the enforced
-     `api/schemas.py:BundleResponse` contract in OpenAPI.
+     `api/schemas.py:BundleResponse` contract in OpenAPI. Also the **on-demand
+     fetch** pair `POST /days/{day}/ensure` (202; rejects future circadian days
+     with 400) and `GET /days/{day}/ensure` — the UI's hook for assembling +
+     importing a day's missing sources without the user running CLIs. `POST`
+     starts a `BackgroundTasks` job that calls
+     `daystar.orchestrator.ensure_day_data(day, force=…)` (it opens its **own**
+     `transaction()` — the request session is gone by then) and records the
+     outcome in the in-process `api/jobs.py` registry (keyed by day; a re-`POST`
+     while a job runs is a no-op that returns the running status); `GET` returns
+     `EnsureStatusResponse` (`idle`/`running`/`done`/`error` + `fetched`/
+     `sources`/`errors`). The frontend fires the POST then polls the GET.
+   - `orchestrator.py` (package top level, not under `api/`) →
+     `ensure_day_data(day, *, sources=None, force=False, session=None)` composes
+     the existing assemble + per-table import functions for **one circadian
+     day**: Oura (`assemble_oura` → `import_sleeps`/`import_sessions`/
+     `import_oura_metrics`), Apple (`assemble_apple(…, workouts_dir())` →
+     `import_workouts`/`import_apple_metrics`, `FileNotFoundError`-tolerant), and
+     Stress (`parse_stress_csv`/`upsert_stress_samples` if the CSV exists). With
+     no `sources`/`force` it auto-detects which sources are missing for the day
+     via `bundler/queries.py:fetch_day_sources`. **Only Oura is a true cloud
+     fetch**; Apple/Stress just re-import whatever local files exist (a source
+     that produced nothing is a successful empty attempt, not an error). Per-
+     source failures are caught and reported in the returned `errors` map so one
+     bad source never sinks the others.
    - `routers/foods.py` → the foods quick-entry CRUD (the first user data-entry
      path): `GET /food-types`, `GET /foods?limit=&offset=`, `POST /foods` (201,
      bad `food_id` → 400), `PUT /foods/{id}` (200; 404/400), `DELETE /foods/{id}`
@@ -128,7 +151,8 @@ default to today; one date means a single day; `END` is inclusive.
 
 `daystar/core/` holds shared infrastructure: `database.py` (a **pooled,
 session-scoped** MariaDB layer — see `docs/db-layer.md`), `circadian.py`,
-`cli_helpers.py`, `paths.py` (`assemblies_dir`, `bundles_dir`, `stresscharts_dir`),
+`cli_helpers.py`, `paths.py` (`assemblies_dir`, `bundles_dir`, `stresscharts_dir`,
+`workouts_dir`),
 and `logging_setup.py`.
 
 `database.py` exposes: a **lazily built** `mariadb.ConnectionPool`;
@@ -165,6 +189,19 @@ instead of the old hardcoded `bundle.day_start` anchor + 1440-minute width. Such
 windows span **2–4 circadian days**, fetched in parallel (`useBundleWindow`) and
 merged into one synthetic bundle (`viewmodel/combineBundles.ts`). See
 `docs/frontend.md` for the full behavior.
+
+**Navigation is free-form and self-fetching** (no longer gated to days that have
+data). `useDayNavigation` is pure calendar math: it **defaults to today's
+circadian day**, steps Prev/Next by ±1 calendar day (Next **clamped** to today,
+no future), and the header **date title is a button** that opens a native
+`<input type="date">` (`max=today`) to jump to any past day. When the day lands on
+one whose `/days` entry is missing (or has any false source flag), `App.tsx`
+fires `useEnsureDay` (→ `POST /days/{day}/ensure`) **once per day per session**
+(an `attemptedRef` set guards repeats) and `useEnsureStatus` polls
+`GET /days/{day}/ensure` until it settles, then invalidates `['days']` +
+`['bundle']` so the freshly-imported data flows in. A header **Refresh** button
+(`⟳`) forces a re-fetch (`force: true`, bypassing the once-per-session guard); a
+"Fetching data…" note shows on the chips row while a job runs.
 
 Structure (`frontend/src/`):
 - `api/` — `client.ts` (fetch + contract type re-exports; `getJson`/`postJson`/

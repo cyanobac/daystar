@@ -67,6 +67,7 @@ export type WorkTypeDTO = components['schemas']['WorkTypeDTO']
 export type WorkCreateRequest = components['schemas']['WorkCreateRequest']
 export type NoteDTO = components['schemas']['NoteDTO']
 export type NoteCreateRequest = components['schemas']['NoteCreateRequest']
+export type EnsureStatusResponse = components['schemas']['EnsureStatusResponse']
 
 export const api = {
   /** GET /days — ordered index of circadian days that have data. */
@@ -75,6 +76,12 @@ export const api = {
   getBundle: (day: string) => getJson<BundleResponse>(`/days/${day}/bundle`),
   /** GET /days/{day}/summary — just the derived summary block. */
   getSummary: (day: string) => getJson<Summary>(`/days/${day}/summary`),
+  /** POST /days/{day}/ensure — start a background assemble+import for a day. */
+  ensureDay: (day: string, force = false) =>
+    postJson<EnsureStatusResponse>(`/days/${day}/ensure`, { force }),
+  /** GET /days/{day}/ensure — poll the on-demand fetch job's status. */
+  getEnsureStatus: (day: string) =>
+    getJson<EnsureStatusResponse>(`/days/${day}/ensure`),
   /** GET /food-types — the food catalog, ordered food_type, food_name. */
   getFoodTypes: () => getJson<FoodTypeDTO[]>('/food-types'),
   /** GET /foods — recent food events, newest first, paged by limit/offset. */

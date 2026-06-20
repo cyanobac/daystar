@@ -58,6 +58,55 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The clickable day title that opens the date picker — looks like the old h1. */
+.day-title,
+.date-input {
+  flex: 1;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.day-title:hover {
+  border-color: var(--border);
+  background: var(--panel-hover);
+}
+
+.date-input {
+  border-color: var(--border);
+  background: var(--panel);
+  cursor: text;
+}
+
+/* Spin the refresh glyph while an on-demand fetch is in flight. */
+.nav-btn.refreshing {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Inline "Fetching data…" / error note on the chips row. */
+.fetch-status {
+  font-size: 13px;
+  color: var(--muted, #888);
+  white-space: nowrap;
+}
+
+.fetch-status.error {
+  color: var(--danger, #c0392b);
+}
+
 /* Prev/next day + theme toggle: square icon buttons. */
 .nav-btn {
   font-size: 20px;

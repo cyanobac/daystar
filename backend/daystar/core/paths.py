@@ -14,6 +14,9 @@ BUNDLES_ROOT = os.path.join(_BACKEND_DIR, "bundles")
 # OCR'd Oura "Daytime Stress" screenshot CSVs (3rd, ad-hoc data source).
 STRESSCHARTS_ROOT = os.path.join(_BACKEND_DIR, "stresscharts")
 
+# Locally exported Apple Health JSON (workouts + daily HR); gitignored.
+WORKOUTS_ROOT = os.path.join(_BACKEND_DIR, "workouts")
+
 # JSON backups of the user-entered custom tables (food/work/notes).
 BACKUPS_ROOT = os.path.join(_BACKEND_DIR, "backups")
 
@@ -31,6 +34,11 @@ def bundles_dir() -> str:
 def stresscharts_dir() -> str:
     """Absolute path to backend/stresscharts/ (OCR'd stress CSVs)."""
     return STRESSCHARTS_ROOT
+
+
+def workouts_dir() -> str:
+    """Absolute path to backend/workouts/ (local Apple Health export JSON)."""
+    return WORKOUTS_ROOT
 
 
 def backups_dir() -> str:

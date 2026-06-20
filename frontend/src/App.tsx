@@ -1,7 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useDays, useBundleWindow, usePrefetchBundles } from './api/queries'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useDays,
+  useBundleWindow,
+  usePrefetchBundles,
+  useEnsureDay,
+  useEnsureStatus,
+} from './api/queries'
 import type { BundleResponse } from './api/client'
-import { useDayNavigation } from './hooks/useDayNavigation'
+import { circadianToday, useDayNavigation } from './hooks/useDayNavigation'
 import { useKeyboardNav } from './hooks/useKeyboardNav'
 import { DayHeader } from './components/DayHeader'
 import { SummaryChips } from './components/SummaryChips'
@@ -40,7 +46,17 @@ function initialViewMode(): ViewMode {
 // page. Zoom + window state live here (App) so it can hide those panels.
 export default function App() {
   const { data: days, isLoading: daysLoading, isError, error } = useDays()
-  const nav = useDayNavigation(days)
+  const nav = useDayNavigation()
+  const today = circadianToday()
+
+  // On-demand fetch: when we land on a day that's missing one or more sources we
+  // trigger a background assemble+import, then poll until it settles (the status
+  // hook invalidates the day index + bundles on completion). Auto-fetch fires at
+  // most once per day per session; the header Refresh button forces a re-fetch.
+  const ensureMutation = useEnsureDay()
+  const [ensuringDay, setEnsuringDay] = useState<string | null>(null)
+  const ensureStatus = useEnsureStatus(ensuringDay, ensuringDay != null)
+  const attemptedRef = useRef<Set<string>>(new Set())
 
   const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode)
   const [offsetHours, setOffsetHours] = useState(0)
@@ -63,13 +79,14 @@ export default function App() {
   }
   const zoomed = selected != null
 
-  // The circadian dates the window spans, intersected with the days that exist
-  // (so gap days are skipped and never 404). The common 24h/offset-0 case is just
-  // [nav.day], keeping behavior + caching identical to the old single-day fetch.
-  const daySet = useMemo(() => new Set((days ?? []).map((d) => d.date)), [days])
+  // The circadian dates the window spans. The bundle endpoint builds on demand
+  // and returns an empty bundle (never 404) for a day with no data, so we no
+  // longer filter to days-that-exist — landing on a data-less day shows an empty
+  // view and triggers the on-demand fetch below. The common 24h/offset-0 case is
+  // just [nav.day].
   const dates = useMemo(
-    () => (nav.day ? windowDates(nav.day, viewMode, offsetHours).filter((d) => daySet.has(d)) : []),
-    [nav.day, viewMode, offsetHours, daySet],
+    () => windowDates(nav.day, viewMode, offsetHours),
+    [nav.day, viewMode, offsetHours],
   )
   const results = useBundleWindow(dates)
 
@@ -80,7 +97,7 @@ export default function App() {
     })
     return m
   }, [results, dates])
-  const primary = nav.day ? (bundleByDay.get(nav.day) ?? null) : null
+  const primary = bundleByDay.get(nav.day) ?? null
 
   // Merge the loaded window bundles into one synthetic bundle for the builders.
   // Memoized on a stable signature so it (and the chart option) don't rebuild on
@@ -98,16 +115,46 @@ export default function App() {
     [signature],
   )
 
-  const window = useMemo<ViewWindow | null>(
-    () =>
-      nav.day
-        ? {
-            anchor: effectiveAnchor(`${nav.day}T04:00:00`, viewMode, offsetHours),
-            minutes: windowMinutes(viewMode),
-          }
-        : null,
+  const window = useMemo<ViewWindow>(
+    () => ({
+      anchor: effectiveAnchor(`${nav.day}T04:00:00`, viewMode, offsetHours),
+      minutes: windowMinutes(viewMode),
+    }),
     [nav.day, viewMode, offsetHours],
   )
+
+  // Auto-fetch missing sources for the day we just landed on (once per session).
+  useEffect(() => {
+    if (!days) return
+    const d = nav.day
+    const entry = days.find((e) => e.date === d)
+    const complete =
+      !!entry && entry.sources.oura && entry.sources.apple && entry.sources.stress
+    if (!complete && !attemptedRef.current.has(d)) {
+      attemptedRef.current.add(d)
+      setEnsuringDay(d)
+      ensureMutation.mutate({ day: d })
+    }
+    // ensureMutation is stable (TanStack); re-running only on day/index change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [days, nav.day])
+
+  // Refresh button: force a re-fetch of all three sources for the current day.
+  const handleRefresh = useCallback(() => {
+    const d = nav.day
+    attemptedRef.current.add(d)
+    setEnsuringDay(d)
+    ensureMutation.mutate({ day: d, force: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nav.day])
+
+  const fetching =
+    ensuringDay === nav.day &&
+    (ensureMutation.isPending || ensureStatus.data?.status === 'running')
+  const fetchError =
+    ensuringDay === nav.day && ensureStatus.data?.status === 'error'
+      ? (ensureStatus.data?.error ?? 'fetch failed')
+      : null
 
   // Arrow-key day nav is disabled while zoomed (the nav UI is hidden then).
   useKeyboardNav(zoomed ? NOOP : nav.goPrev, zoomed ? NOOP : nav.goNext)
@@ -120,8 +167,6 @@ export default function App() {
 
   if (daysLoading) return <main className="app">Loading…</main>
   if (isError) return <main className="app error">Failed to load /days: {String(error)}</main>
-  if (!days || days.length === 0) return <main className="app">No days with data.</main>
-  if (!nav.day || !window) return <main className="app">Loading…</main>
 
   // Full-screen entry swaps (mirror the zoom swap): replace the day view.
   if (showFoodsEntry) {
@@ -156,6 +201,10 @@ export default function App() {
             hasNext={nav.nextDay != null}
             onPrev={nav.goPrev}
             onNext={nav.goNext}
+            today={today}
+            onSelectDate={nav.select}
+            onRefresh={handleRefresh}
+            fetching={fetching}
             viewMode={viewMode}
             offsetHours={offsetHours}
             onSetViewMode={setViewMode}
@@ -164,6 +213,8 @@ export default function App() {
           />
           <div className="chips-row">
             <SummaryChips summary={primary?.summary} isLoading={primary == null} />
+            {fetching && <span className="fetch-status">Fetching data…</span>}
+            {fetchError && <span className="fetch-status error">Fetch failed: {fetchError}</span>}
             <button className="entry-btn" onClick={() => setShowFoodsEntry(true)}>
               + Foods
             </button>
