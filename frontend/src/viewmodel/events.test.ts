@@ -96,26 +96,37 @@ describe('isZoomableKind', () => {
 })
 
 describe('buildFoodMarkers', () => {
-  it('merges foods/coffee within 15 minutes into one marker (glyphs in time order)', () => {
+  it('groups foods/coffee within 15 minutes (shared anchor/slots/detail, staggered slots)', () => {
     const b = bundle({
       coffee: [{ start: '2026-02-26T08:00:00', food: { name: 'Coffee' } }],
       meals: [{ start: '2026-02-26T08:10:00', food: { name: 'Oatmeal' } }],
     })
     const markers = buildFoodMarkers(b, anchor, WINDOW)
-    expect(markers).toHaveLength(1)
-    expect(markers[0].members.map((m) => m.glyph)).toEqual(['C', 'F'])
+    expect(markers).toHaveLength(2) // one item per glyph
+    expect(markers.map((m) => m.glyph)).toEqual(['C', 'F']) // time order
+    expect(markers.map((m) => m.slot)).toEqual([0, 1]) // staggered
+    expect(markers.every((m) => m.slots === 2)).toBe(true)
+    expect(markers[0].atMin).toBe(markers[1].atMin) // shared anchor
+    expect(markers[0].detail).toBe(markers[1].detail) // shared combined popover
     expect(markers[0].detail.title).toBe('Food & Coffee')
-    expect(markers[0].detail.rows).toHaveLength(2)
   })
 
-  it('keeps foods more than 15 minutes apart as separate markers', () => {
+  it('keeps foods more than 15 minutes apart as separate single-slot markers', () => {
     const b = bundle({
       meals: [
         { start: '2026-02-26T08:00:00', food: { name: 'Toast' } },
         { start: '2026-02-26T08:20:00', food: { name: 'Apple' } },
       ],
     })
-    expect(buildFoodMarkers(b, anchor, WINDOW)).toHaveLength(2)
+    const markers = buildFoodMarkers(b, anchor, WINDOW)
+    expect(markers).toHaveLength(2)
+    expect(markers.every((m) => m.slots === 1 && m.slot === 0)).toBe(true)
+  })
+
+  it('carries the raw event for click-to-edit', () => {
+    const b = bundle({ meals: [{ start: '2026-02-26T08:00:00', food: { name: 'Toast' } }] })
+    const [m] = buildFoodMarkers(b, anchor, WINDOW)
+    expect(m.event.start).toBe('2026-02-26T08:00:00')
   })
 
   it('drops foods outside the window', () => {

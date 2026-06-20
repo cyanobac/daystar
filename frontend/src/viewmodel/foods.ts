@@ -1,7 +1,7 @@
 // Pure helpers for the foods quick-entry screen (the tested core; the React
 // components wire these into state). No chart/DOM dependencies.
 
-import type { FoodTypeDTO } from '../api/client'
+import type { FoodEventDTO, FoodTypeDTO } from '../api/client'
 
 /** The Coffee catalog entry is seeded as id 1 and is the form default. */
 export const COFFEE_FOOD_ID = 1
@@ -110,6 +110,21 @@ export function editFormFromFood(
 ): FoodFormState {
   const { date, time } = food.start ? splitNaiveTs(food.start) : nowDateTime(now)
   return { date, time, foodId: food.foodId, qty: food.qty, details: food.details }
+}
+
+/**
+ * Build an edit-mode form from a bundle/API FoodEventDTO (e.g. clicked from the
+ * day view), unpacking the nested `food` object. Falls back to Coffee if the row
+ * somehow lacks a food id.
+ */
+export function editFormFromFoodEvent(food: FoodEventDTO): FoodFormState {
+  const foodId = typeof food.food?.id === 'number' ? food.food.id : COFFEE_FOOD_ID
+  return editFormFromFood({
+    start: food.start,
+    foodId,
+    qty: typeof food.qty === 'number' ? food.qty : 1,
+    details: food.details ?? '',
+  })
 }
 
 /** Field-wise equality — used to keep the Update button disabled until a change. */

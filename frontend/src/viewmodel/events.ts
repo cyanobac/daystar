@@ -1,4 +1,4 @@
-import type { BundleResponse } from '../api/client'
+import type { BundleResponse, FoodEventDTO, WorkSessionDTO } from '../api/client'
 import { toCircadianMinutes } from './circadian'
 import {
   sleepDetail,
@@ -7,7 +7,6 @@ import {
   workDetail,
   foodGroupDetail,
   type EventDetail,
-  type FoodMember,
 } from './eventDetails'
 
 // Event-bar kinds. Precedence (z, higher draws on top): work sits *under*
@@ -36,6 +35,8 @@ export interface TimelineEvent {
   z: number
   /** title + label/value rows for the Events-lane detail tooltip */
   detail: EventDetail
+  /** raw source row for click-to-edit (currently only work bars carry it) */
+  source?: WorkSessionDTO
 }
 
 interface KindStyle {
@@ -98,12 +99,13 @@ function makeEvent(
  * the bar then runs to the window's right edge and the clock shows "…".
  */
 function makeWorkEvent(
-  startTs: string | null,
-  endTs: string | null,
+  session: WorkSessionDTO,
   dayStart: Date,
   windowMin: number,
   detail: EventDetail,
 ): TimelineEvent | null {
+  const startTs = session.start
+  const endTs = session.end
   if (!startTs) return null
   const start = Math.max(0, toCircadianMinutes(startTs, dayStart))
   const end = endTs ? Math.min(windowMin, toCircadianMinutes(endTs, dayStart)) : windowMin
@@ -121,6 +123,7 @@ function makeWorkEvent(
     glyph: style.glyph,
     z: style.z,
     detail,
+    source: session, // for click-to-edit
   }
 }
 
@@ -160,7 +163,7 @@ export function buildTimelineEvents(
     if (e) events.push(e)
   }
   for (const w of bundle.work) {
-    const e = makeWorkEvent(w.start, w.end, dayStart, windowMin, workDetail(w))
+    const e = makeWorkEvent(w, dayStart, windowMin, workDetail(w))
     if (e) events.push(e)
   }
 
@@ -174,35 +177,41 @@ export function buildTimelineEvents(
 const MARKER_MERGE_MIN = 15
 
 /**
- * A point marker on the events lane for one or more foods/coffees logged close
- * together (within MARKER_MERGE_MIN). `members` keep their own kind/glyph so the
- * chart can draw e.g. "C" and "F" side-by-side; `detail` is the combined popover.
+ * One food/coffee glyph on the events lane. Items logged within MARKER_MERGE_MIN
+ * form a group: they share the group's `atMin` anchor, `slots` (group size) and
+ * combined `detail`, and are laid out side-by-side via `slot` (so a coffee+food
+ * logged together render "C" "F" adjacent). Each glyph is its own item so it can
+ * be clicked to edit its own `event`.
  */
-export interface PointMarker {
-  atMin: number // clamped circadian minutes (x position) = earliest member
-  atTs: string
-  members: { kind: 'food' | 'coffee'; glyph: string; clock: string }[]
-  detail: EventDetail
+export interface FoodMarker {
+  atMin: number // group anchor in clamped circadian minutes (x position)
+  slot: number // 0-based position within the group (horizontal stagger)
+  slots: number // group size (for centering)
+  kind: 'food' | 'coffee'
+  glyph: string
+  event: FoodEventDTO // for click-to-edit
+  detail: EventDetail // the group's combined popover (shared by all members)
 }
 
 interface RawFood {
   kind: 'food' | 'coffee'
-  event: FoodMember['event']
+  event: FoodEventDTO
   min: number
 }
 
 /**
- * Group the bundle's meals + coffee into point markers. Events are bucketed onto
- * the circadian X-axis, dropped if outside the window, then greedily merged when
- * within MARKER_MERGE_MIN of the current group's first member.
+ * Build food/coffee markers from the bundle's meals + coffee. Events are bucketed
+ * onto the circadian X-axis, dropped if outside the window, sorted, then greedily
+ * grouped when within MARKER_MERGE_MIN of the group's first member. Each group
+ * emits one FoodMarker per member (shared anchor/slots/detail, incrementing slot).
  */
 export function buildFoodMarkers(
   bundle: BundleResponse,
   anchor: Date,
   windowMin: number,
-): PointMarker[] {
+): FoodMarker[] {
   const raw: RawFood[] = []
-  const collect = (events: FoodMember['event'][], kind: 'food' | 'coffee') => {
+  const collect = (events: FoodEventDTO[], kind: 'food' | 'coffee') => {
     for (const e of events) {
       if (!e.start) continue
       const min = toCircadianMinutes(e.start, anchor)
@@ -214,21 +223,23 @@ export function buildFoodMarkers(
   collect(bundle.coffee, 'coffee')
   raw.sort((a, b) => a.min - b.min)
 
-  const markers: PointMarker[] = []
+  const markers: FoodMarker[] = []
   let group: RawFood[] = []
   const flush = () => {
     if (group.length === 0) return
-    const members = group.map((r) => ({
-      kind: r.kind,
-      glyph: KIND_STYLE[r.kind].glyph ?? '?',
-      clock: r.event.start ? clockOf(r.event.start) : '',
-    }))
-    const first = group[0]
-    markers.push({
-      atMin: first.min,
-      atTs: first.event.start ?? '',
-      members,
-      detail: foodGroupDetail(group.map((r) => ({ kind: r.kind, event: r.event }))),
+    const atMin = group[0].min
+    const slots = group.length
+    const detail = foodGroupDetail(group.map((r) => ({ kind: r.kind, event: r.event })))
+    group.forEach((r, slot) => {
+      markers.push({
+        atMin,
+        slot,
+        slots,
+        kind: r.kind,
+        glyph: KIND_STYLE[r.kind].glyph ?? '?',
+        event: r.event,
+        detail,
+      })
     })
     group = []
   }

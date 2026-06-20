@@ -20,6 +20,8 @@ const PAGE_SIZE = 50
 
 interface NotesEntryProps {
   onClose: () => void
+  /** When opened from a day-view click, pre-load this note for editing. */
+  initialEdit?: NoteDTO | null
 }
 
 /** Coerce a DTO's nullable note_type string back to a known period type. */
@@ -36,21 +38,34 @@ function asNoteType(value: string | null): NoteType {
  * Update. Mutations invalidate the day bundles so the day view refreshes on
  * return (notes aren't rendered there yet, but the wiring is ready).
  */
-export function NotesEntry({ onClose }: NotesEntryProps) {
+export function NotesEntry({ onClose, initialEdit }: NotesEntryProps) {
   const [page, setPage] = useState(0)
   const { data: recent = [], isLoading: recentLoading } = useRecentNotes(page)
   const createNote = useCreateNote()
   const updateNote = useUpdateNote()
   const deleteNote = useDeleteNote()
 
-  const [form, setForm] = useState<NoteFormState>(() => initialNoteFormState())
+  // When opened on a clicked note, seed edit mode from it; else add-mode.
+  const seedNote = initialEdit && typeof initialEdit.id === 'number' ? initialEdit : null
+  const seedForm = seedNote
+    ? editNoteFormFromNote({
+        timestamp: seedNote.timestamp,
+        noteType: asNoteType(seedNote.note_type),
+        content: seedNote.text ?? '',
+      })
+    : null
+
+  const [form, setForm] = useState<NoteFormState>(() => seedForm ?? initialNoteFormState())
   // Whether the user changed the date/time away from the auto-prefilled now —
-  // drives whether Copy refreshes the timestamp or preserves the chosen one.
-  const [dateTimeDirty, setDateTimeDirty] = useState(false)
+  // drives whether Copy refreshes the timestamp or preserves the chosen one. A
+  // seeded edit keeps the row's own time.
+  const [dateTimeDirty, setDateTimeDirty] = useState(seedForm != null)
   // Edit mode: the id of the row being edited (null = add mode) plus the values
   // it was loaded with, so Update stays disabled until something changes.
-  const [editingId, setEditingId] = useState<number | null>(null)
-  const [editBaseline, setEditBaseline] = useState<NoteFormState | null>(null)
+  const [editingId, setEditingId] = useState<number | null>(
+    seedNote ? (seedNote.id as number) : null,
+  )
+  const [editBaseline, setEditBaseline] = useState<NoteFormState | null>(seedForm)
 
   function exitEditMode() {
     setEditingId(null)

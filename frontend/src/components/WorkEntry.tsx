@@ -15,6 +15,7 @@ import {
   initialWorkFormState,
   resetWorkFormKeepingDateRange,
   toStartEndTs,
+  workEntryEditInit,
   workEntryInit,
   workFormsEqual,
   type WorkEntryInit,
@@ -27,16 +28,36 @@ const PAGE_SIZE = 50
 
 interface WorkEntryProps {
   onClose: () => void
+  /** When opened from a day-view click, pre-load this work session for editing. */
+  initialEdit?: WorkSessionDTO | null
+}
+
+/** Map a WorkSessionDTO to the {id,start,end,typeId,details} edit shape. */
+function editShape(s: WorkSessionDTO & { id: number }) {
+  return {
+    id: s.id,
+    start: s.start,
+    end: s.end,
+    typeId: typeof s.work_type?.id === 'number' ? s.work_type.id : DEFAULT_WORK_TYPE_ID,
+    details: s.details ?? '',
+  }
 }
 
 /**
  * Outer Work Entry screen: resolves the currently-open session first so the form
  * can mount with its initial state already decided (an open session prefills as
- * an edit-to-complete; otherwise a fresh add-mode form). Gating here keeps the
- * inner form's `useState` initializers pure — no set-state-in-effect.
+ * an edit-to-complete; otherwise a fresh add-mode form). A clicked `initialEdit`
+ * session wins, loading that row as a normal edit. Gating here keeps the inner
+ * form's `useState` initializers pure — no set-state-in-effect.
  */
-export function WorkEntry({ onClose }: WorkEntryProps) {
+export function WorkEntry({ onClose, initialEdit }: WorkEntryProps) {
   const openQuery = useOpenWorkSession()
+
+  // A clicked session loads as a plain edit without needing the open-session query.
+  if (initialEdit && typeof initialEdit.id === 'number') {
+    const init = workEntryEditInit(editShape(initialEdit as WorkSessionDTO & { id: number }))
+    return <WorkEntryForm initial={init} onClose={onClose} />
+  }
 
   if (openQuery.isPending) {
     return (
@@ -50,14 +71,7 @@ export function WorkEntry({ onClose }: WorkEntryProps) {
   const open = openQuery.data
   const init = workEntryInit(
     open && typeof open.id === 'number'
-      ? {
-          id: open.id,
-          start: open.start,
-          end: open.end,
-          typeId:
-            typeof open.work_type?.id === 'number' ? open.work_type.id : DEFAULT_WORK_TYPE_ID,
-          details: open.details ?? '',
-        }
+      ? editShape(open as WorkSessionDTO & { id: number })
       : null,
   )
   return <WorkEntryForm initial={init} onClose={onClose} />

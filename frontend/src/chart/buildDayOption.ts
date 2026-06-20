@@ -7,7 +7,7 @@ import type {
 import type { BundleResponse } from '../api/client'
 import type { Theme } from '../theme/theme'
 import { buildMergedHr, buildMergedHrv } from '../viewmodel/series'
-import type { PointMarker, TimelineEvent } from '../viewmodel/events'
+import type { FoodMarker, TimelineEvent } from '../viewmodel/events'
 import type { EventDetail } from '../viewmodel/eventDetails'
 import { buildStressIntervals } from '../viewmodel/stress'
 import { buildHypnogram, STAGE_LABELS } from '../viewmodel/hypnogram'
@@ -24,9 +24,16 @@ import {
 } from './chartShared'
 
 const EVENT_BAR_HEIGHT = 16
-// Food/coffee point markers: small rounded glyph chips drawn on top of the bars.
+// Food/coffee glyph chips live in a thin strip at the TOP of the events lane,
+// above the bars; the bars occupy the area below the strip.
+const MARKER_STRIP_H = 18
 const MARKER_CHIP_W = 14
-const MARKER_CHIP_H = 16
+const MARKER_CHIP_H = 14
+
+// Constrain the detail tooltips (work bars + food/coffee markers, and the other
+// events) to ~40 chars so long details/notes wrap and the block grows taller
+// rather than ever-wider. Work and Food share this width.
+const DETAIL_TOOLTIP_CSS = 'max-width: 40ch; white-space: normal; word-break: break-word;'
 
 /** Render an event's detail (title + rows) as tooltip HTML. */
 function eventTooltipHtml(detail: EventDetail): string {
@@ -46,7 +53,7 @@ const LAYOUT = {
   hypno: { top: 28, height: 65 }, // half HR height; ends 93
   hr: { top: 133, height: 130 }, // 40px gap above; ends 263
   hrv: { top: 305, height: 110 }, // 42px gap above; ends 415
-  events: { top: 455, height: 38 }, // 40px gap above
+  events: { top: 455, height: 52 }, // 40px gap above; taller for the marker strip
 }
 /**
  * Baseline height the LAYOUT pixel offsets are tuned for. The chart fills its
@@ -88,7 +95,7 @@ export function buildDayOption(
   bundle: BundleResponse,
   theme: Theme,
   events: TimelineEvent[],
-  markers: PointMarker[],
+  markers: FoodMarker[],
   window: ViewWindow,
   height: number = CHART_HEIGHT,
 ): EChartsOption {
@@ -133,7 +140,10 @@ export function buildDayOption(
     const x0 = api.coord([start, 0])[0]
     const x1 = api.coord([end, 0])[0]
     const cs = params.coordSys as unknown as { y: number; height: number }
-    const y = cs.y + cs.height / 2 - EVENT_BAR_HEIGHT / 2
+    // Bars sit in the lane below the top marker strip, centered in that band.
+    const barTop = cs.y + MARKER_STRIP_H
+    const barBandH = cs.height - MARKER_STRIP_H
+    const y = barTop + barBandH / 2 - EVENT_BAR_HEIGHT / 2
     const width = Math.max(1, x1 - x0)
 
     const children: Record<string, unknown>[] = [
@@ -149,7 +159,7 @@ export function buildDayOption(
         style: {
           text: glyph,
           x: (x0 + x1) / 2,
-          y: cs.y + cs.height / 2,
+          y: y + EVENT_BAR_HEIGHT / 2,
           textAlign: 'center',
           textVerticalAlign: 'middle',
           fill: c.glyphText,
@@ -161,9 +171,9 @@ export function buildDayOption(
     return { type: 'group', children } as unknown as CustomSeriesRenderItemReturn
   }
 
-  // Food/coffee point markers: one data item per group, positioned at atMin. The
-  // renderer reads the group's members from the closure (via dataIndex) and draws
-  // each glyph as a small colored chip side-by-side, centered on the marker's x.
+  // Food/coffee glyphs: one data item per glyph (so each is individually
+  // clickable), drawn as a small colored chip in the top marker strip. Items in a
+  // group share an anchor and are staggered side-by-side via slot/slots.
   const markerData = markers.map((m) => ({ value: [m.atMin, m.atMin] }))
   const renderMarker = (
     params: CustomSeriesRenderItemParams,
@@ -173,34 +183,31 @@ export function buildDayOption(
     if (!m) return { type: 'group', children: [] } as unknown as CustomSeriesRenderItemReturn
     const cx = api.coord([api.value(0) as number, 0])[0]
     const cs = params.coordSys as unknown as { y: number; height: number }
-    const cyTop = cs.y + cs.height / 2 - MARKER_CHIP_H / 2
-    const cyMid = cs.y + cs.height / 2
-    const total = m.members.length * MARKER_CHIP_W
-    const x0 = cx - total / 2
-    const children = m.members.flatMap((member, i) => {
-      const x = x0 + i * MARKER_CHIP_W
-      return [
+    const cyTop = cs.y + (MARKER_STRIP_H - MARKER_CHIP_H) / 2
+    const x = cx - (m.slots * MARKER_CHIP_W) / 2 + m.slot * MARKER_CHIP_W
+    return {
+      type: 'group',
+      children: [
         {
           type: 'rect',
           shape: { x, y: cyTop, width: MARKER_CHIP_W - 1, height: MARKER_CHIP_H, r: 3 },
-          style: { fill: theme.event[member.kind] },
+          style: { fill: theme.event[m.kind] },
         },
         {
           type: 'text',
           style: {
-            text: member.glyph,
+            text: m.glyph,
             x: x + (MARKER_CHIP_W - 1) / 2,
-            y: cyMid,
+            y: cyTop + MARKER_CHIP_H / 2,
             textAlign: 'center',
             textVerticalAlign: 'middle',
             fill: c.glyphText,
-            fontSize: 11,
+            fontSize: 10,
             fontWeight: 'bold',
           },
         },
-      ]
-    })
-    return { type: 'group', children } as unknown as CustomSeriesRenderItemReturn
+      ],
+    } as unknown as CustomSeriesRenderItemReturn
   }
 
   // Stress bands: full-height pastel rects behind a lane, one per grid.
@@ -312,6 +319,7 @@ export function buildDayOption(
         // Overlapping bars resolve to the topmost (highest precedence) one.
         tooltip: {
           trigger: 'item',
+          extraCssText: DETAIL_TOOLTIP_CSS,
           formatter: (p) => {
             const e = events[(p as { dataIndex: number }).dataIndex]
             return e ? eventTooltipHtml(e.detail) : ''
@@ -328,6 +336,7 @@ export function buildDayOption(
         z: 3, // above the event bars
         tooltip: {
           trigger: 'item',
+          extraCssText: DETAIL_TOOLTIP_CSS,
           formatter: (p) => {
             const m = markers[(p as { dataIndex: number }).dataIndex]
             return m ? eventTooltipHtml(m.detail) : ''

@@ -10,6 +10,7 @@ import {
 import {
   copyIntoForm,
   editFormFromFood,
+  editFormFromFoodEvent,
   formsEqual,
   initialFormState,
   resetFormKeepingDateTime,
@@ -23,6 +24,8 @@ const PAGE_SIZE = 50
 
 interface FoodsEntryProps {
   onClose: () => void
+  /** When opened from a day-view click, pre-load this food event for editing. */
+  initialEdit?: FoodEventDTO | null
 }
 
 /**
@@ -31,7 +34,7 @@ interface FoodsEntryProps {
  * form from a row but resets date/time to now. Mutations invalidate the day
  * bundles so the timeline + chips refresh on return.
  */
-export function FoodsEntry({ onClose }: FoodsEntryProps) {
+export function FoodsEntry({ onClose, initialEdit }: FoodsEntryProps) {
   const { data: foodTypes = [] } = useFoodTypes()
   const [page, setPage] = useState(0)
   const { data: recent = [], isLoading: recentLoading } = useRecentFoods(page)
@@ -39,15 +42,21 @@ export function FoodsEntry({ onClose }: FoodsEntryProps) {
   const updateFood = useUpdateFood()
   const deleteFood = useDeleteFood()
 
-  const [form, setForm] = useState<FoodFormState>(() => initialFormState())
+  // When opened on a clicked food event, seed edit mode from it; else add-mode.
+  const seedFood = initialEdit && typeof initialEdit.id === 'number' ? initialEdit : null
+  const seedForm = seedFood ? editFormFromFoodEvent(seedFood) : null
+
+  const [form, setForm] = useState<FoodFormState>(() => seedForm ?? initialFormState())
   // Whether the user has manually changed the date/time away from the
   // auto-prefilled now. Drives whether Copy refreshes the timestamp to now or
-  // preserves the chosen (e.g. past) time.
-  const [dateTimeDirty, setDateTimeDirty] = useState(false)
+  // preserves the chosen (e.g. past) time. A seeded edit keeps the row's own time.
+  const [dateTimeDirty, setDateTimeDirty] = useState(seedForm != null)
   // Edit mode: the id of the row being edited (null = add mode) plus the form
   // values it was loaded with, so Update stays disabled until something changes.
-  const [editingId, setEditingId] = useState<number | null>(null)
-  const [editBaseline, setEditBaseline] = useState<FoodFormState | null>(null)
+  const [editingId, setEditingId] = useState<number | null>(
+    seedFood ? (seedFood.id as number) : null,
+  )
+  const [editBaseline, setEditBaseline] = useState<FoodFormState | null>(seedForm)
 
   function exitEditMode() {
     setEditingId(null)

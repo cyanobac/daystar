@@ -6,7 +6,7 @@ import {
   useEnsureDay,
   useEnsureStatus,
 } from './api/queries'
-import type { BundleResponse } from './api/client'
+import type { BundleResponse, FoodEventDTO, NoteDTO, WorkSessionDTO } from './api/client'
 import { circadianToday, useDayNavigation } from './hooks/useDayNavigation'
 import { useKeyboardNav } from './hooks/useKeyboardNav'
 import { DayHeader } from './components/DayHeader'
@@ -64,6 +64,24 @@ export default function App() {
   const [showFoodsEntry, setShowFoodsEntry] = useState(false)
   const [showWorkEntry, setShowWorkEntry] = useState(false)
   const [showNotesEntry, setShowNotesEntry] = useState(false)
+  // The record to pre-load when an entry screen is opened from a day-view click
+  // (null = add mode, e.g. opened from the + buttons).
+  const [foodsEdit, setFoodsEdit] = useState<FoodEventDTO | null>(null)
+  const [workEdit, setWorkEdit] = useState<WorkSessionDTO | null>(null)
+  const [noteEdit, setNoteEdit] = useState<NoteDTO | null>(null)
+
+  const openFoods = (edit: FoodEventDTO | null) => {
+    setFoodsEdit(edit)
+    setShowFoodsEntry(true)
+  }
+  const openWork = (edit: WorkSessionDTO | null) => {
+    setWorkEdit(edit)
+    setShowWorkEntry(true)
+  }
+  const openNotes = (edit: NoteDTO | null) => {
+    setNoteEdit(edit)
+    setShowNotesEntry(true)
+  }
 
   // Persist the view mode across sessions (like the theme).
   useEffect(() => {
@@ -172,21 +190,39 @@ export default function App() {
   if (showFoodsEntry) {
     return (
       <main className="app">
-        <FoodsEntry onClose={() => setShowFoodsEntry(false)} />
+        <FoodsEntry
+          initialEdit={foodsEdit}
+          onClose={() => {
+            setShowFoodsEntry(false)
+            setFoodsEdit(null)
+          }}
+        />
       </main>
     )
   }
   if (showWorkEntry) {
     return (
       <main className="app">
-        <WorkEntry onClose={() => setShowWorkEntry(false)} />
+        <WorkEntry
+          initialEdit={workEdit}
+          onClose={() => {
+            setShowWorkEntry(false)
+            setWorkEdit(null)
+          }}
+        />
       </main>
     )
   }
   if (showNotesEntry) {
     return (
       <main className="app">
-        <NotesEntry onClose={() => setShowNotesEntry(false)} />
+        <NotesEntry
+          initialEdit={noteEdit}
+          onClose={() => {
+            setShowNotesEntry(false)
+            setNoteEdit(null)
+          }}
+        />
       </main>
     )
   }
@@ -216,16 +252,17 @@ export default function App() {
               summary={primary?.summary}
               notes={primary?.notes ?? []}
               isLoading={primary == null}
+              onEditNote={(note) => openNotes(note)}
             />
             {fetching && <span className="fetch-status">Fetching data…</span>}
             {fetchError && <span className="fetch-status error">Fetch failed: {fetchError}</span>}
-            <button className="entry-btn" onClick={() => setShowFoodsEntry(true)}>
+            <button className="entry-btn" onClick={() => openFoods(null)}>
               + Foods
             </button>
-            <button className="entry-btn" onClick={() => setShowWorkEntry(true)}>
+            <button className="entry-btn" onClick={() => openWork(null)}>
               + Work
             </button>
-            <button className="entry-btn" onClick={() => setShowNotesEntry(true)}>
+            <button className="entry-btn" onClick={() => openNotes(null)}>
               + Note
             </button>
           </div>
@@ -238,6 +275,8 @@ export default function App() {
           selected={selected}
           onSelect={setSelected}
           onExit={() => setSelected(null)}
+          onEditWork={(session) => openWork(session)}
+          onEditFood={(food) => openFoods(food)}
         />
       ) : (
         <p className="chart-placeholder">Loading chart…</p>

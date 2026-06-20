@@ -3,7 +3,7 @@ import { useEffect, useMemo } from 'react'
 // Vite's dep optimizer so its default becomes the module object, not the class.
 import ReactEChartsCore from 'echarts-for-react/esm/core'
 import echarts from './echarts'
-import type { BundleResponse } from '../api/client'
+import type { BundleResponse, FoodEventDTO, WorkSessionDTO } from '../api/client'
 import type { ViewWindow } from '../state/viewWindow'
 import { useElementHeight } from '../hooks/useElementSize'
 import { useTheme } from '../theme/themeContext'
@@ -24,6 +24,10 @@ interface DayTimelineProps {
   selected: TimelineEvent | null
   onSelect: (event: TimelineEvent | null) => void
   onExit: () => void
+  /** Click a Work bar → edit that work session. */
+  onEditWork: (session: WorkSessionDTO) => void
+  /** Click a Food/Coffee glyph → edit that food event. */
+  onEditFood: (food: FoodEventDTO) => void
 }
 
 /** The day timeline chart, with click-to-zoom into a single event. */
@@ -33,6 +37,8 @@ export function DayTimeline({
   selected,
   onSelect,
   onExit,
+  onEditWork,
+  onEditFood,
 }: DayTimelineProps) {
   const { theme } = useTheme()
   // The chart fills its flex container; measure it and scale the lanes to fit.
@@ -71,14 +77,19 @@ export function DayTimeline({
       click: (params: { seriesName?: string; dataIndex?: number }) => {
         if (selected) return // clicks are inert while zoomed
         if (params.seriesName === 'Events' && params.dataIndex != null) {
-          // Only zoomable kinds zoom; work bars (and the Markers series) are
-          // hover-only.
           const e = events[params.dataIndex]
-          if (e && isZoomableKind(e.kind)) onSelect(e)
+          if (!e) return
+          // Zoomable kinds zoom; a Work bar opens its editor.
+          if (isZoomableKind(e.kind)) onSelect(e)
+          else if (e.kind === 'work' && e.source) onEditWork(e.source)
+        } else if (params.seriesName === 'Markers' && params.dataIndex != null) {
+          // A Food/Coffee glyph opens its editor.
+          const m = markers[params.dataIndex]
+          if (m) onEditFood(m.event)
         }
       },
     }),
-    [selected, onSelect, events],
+    [selected, onSelect, onEditWork, onEditFood, events, markers],
   )
 
   return (
