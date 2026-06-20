@@ -24,7 +24,10 @@ through Vite's dev proxy (`/api/*` → `127.0.0.1:8000`; override with
 `VITE_API_TARGET`).
 
 ```
-/days ─▶ useDays ─▶ day navigation (←/→, only days with data, neighbor prefetch)
+/days ─▶ useDays ─▶ source-presence lookup (is the selected day fully populated?)
+calendar nav (←/→ ±1 day, default today, clamped) + header date picker ─▶ selected day
+  └▶ if any source missing: POST /days/{date}/ensure ─▶ poll GET /days/{date}/ensure
+       └▶ on done: invalidate ['days'] + ['bundle'] (data flows in)
 /days/{date}/bundle ─▶ useBundleWindow(dates) ─▶ combineBundles ─▶ view-model ─▶ ECharts
 ```
 
@@ -32,11 +35,15 @@ A 24h/offset-0 window is one bundle; a wider or offset window spans **2–4
 circadian days**, fetched in parallel by `useBundleWindow` (TanStack `useQueries`,
 cache-shared with `useBundle`/prefetch) and merged into one synthetic
 `BundleResponse` by `viewmodel/combineBundles.ts`. The set of dates a window
-touches is computed by `state/viewWindow.ts:windowDates` and intersected with the
-days-with-data index so gap days are skipped.
+touches is computed by `state/viewWindow.ts:windowDates`. **Navigation is no
+longer gated to days that have data** — the bundle endpoint builds on demand and
+returns an *empty* bundle (never 404) for a data-less day, so every window date is
+fetched and a missing day simply renders empty until its on-demand fetch lands
+(see [On-demand fetch](#on-demand-fetch--free-form-navigation)).
 
-`src/api/`: `client.ts` (fetch + contract type re-exports), `queries.ts`
-(`useDays`, `useBundle`, `useBundleWindow`, `usePrefetchBundles`), `types.gen.ts`
+`src/api/`: `client.ts` (fetch + contract type re-exports, incl. `ensureDay` /
+`getEnsureStatus`), `queries.ts` (`useDays`, `useBundle`, `useBundleWindow`,
+`usePrefetchBundles`, plus `useEnsureDay` / `useEnsureStatus`), `types.gen.ts`
 (generated).
 
 ## Layers
@@ -121,12 +128,16 @@ stage code) and color is applied in the chart/components from the active theme.
   0), and `windowDates` (the circadian dates a window spans). Exports the
   `ViewWindow { anchor, minutes }` type threaded to the chart.
 - `components/` — `DayHeader` (a **single control row**, left→right: ←,
-  **◀ −3h**, the date title (`Sat 2026-02-28`, centered), **24/36/48h selector**,
-  the **aligned/offset** readout (click to reset), **+3h ▶**, →, theme toggle),
-  `SummaryChips` (at-a-glance
-  counts/totals — always the **selected day only**; chips double as the events-lane
-  legend).
-- `hooks/` — `useDayNavigation` (←/→ over the days-with-data index),
+  **◀ −3h**, the date title (`Sat 2026-02-28`) — now a **button that opens a
+  native `<input type="date">`** (`max=today`) to jump to any past day,
+  **24/36/48h selector**, the **aligned/offset** readout (click to reset),
+  **+3h ▶**, →, a **Refresh** (`⟳`) button that force-refetches the day, theme
+  toggle), `SummaryChips` (at-a-glance counts/totals — always the **selected day
+  only**; chips double as the events-lane legend; a "Fetching data…" note sits on
+  the chips row while an on-demand fetch runs).
+- `hooks/` — `useDayNavigation` (pure calendar math: default today, ±1-day
+  Prev/Next clamped to today, `select` for the date picker — exports the
+  `circadianToday` / `shiftDay` / `clampToToday` helpers it's unit-tested on),
   `useKeyboardNav` (arrow keys).
 - `theme/` — see below.
 
@@ -134,7 +145,10 @@ stage code) and color is applied in the chart/components from the active theme.
 **view mode** (persisted to `localStorage['daystar-viewmode']`, like the theme),
 and the **offset** (reset to 0 on day change). It computes the window dates, fetches
 them with `useBundleWindow`, merges with `combineBundles`, and hides the header +
-chips while zoomed.
+chips while zoomed. It also drives **on-demand fetching**: when the selected day
+is missing a source it fires `useEnsureDay` **once per day per session** (an
+`attemptedRef` set guards repeats) and `useEnsureStatus` polls until the job
+settles, then invalidates the day index + bundles.
 
 ## Theming (dark by default)
 
@@ -154,8 +168,11 @@ chips while zoomed.
 
 ## Interactions
 
-- **Day navigation** — ←/→ (or the header arrows) move over days that have data;
-  neighbors are prefetched for instant nav. Changing day resets the offset.
+- **Day navigation** — the view **defaults to today** and ←/→ (or the header
+  arrows) step by ±1 **calendar** day (no longer skipping data-less days); the
+  **Next** arrow is **clamped to today** (no future). The header **date title is a
+  button** that opens a date picker (`max=today`) to jump to any past day.
+  Neighbors are prefetched for instant nav; changing day resets the offset.
 - **View mode** — the **24h / 36h / 48h** selector widens the window, kept
   *centered* on the selected day (the extra hours split evenly before and after).
   36/48h windows pull in the neighbor day(s); the mode persists across sessions.
@@ -176,6 +193,31 @@ chips while zoomed.
   filling the height; y-axes autoscale to the event. The day header + chips hide
   so the chart grows. **Esc**, the **← Back** control, or **changing day** exit;
   arrow-key day nav is disabled while zoomed.
+
+## On-demand fetch / free-form navigation
+
+The user no longer runs the assemble/import/bundle CLIs by hand to browse a day —
+the UI drives the pipeline. When the selected day's `/days` entry is missing (the
+day isn't in the index, or any of its `sources` flags is false), `App.tsx` calls
+`POST /days/{date}/ensure`, which starts a background assemble+import job on the
+backend (`daystar.orchestrator.ensure_day_data`); `useEnsureStatus` then polls
+`GET /days/{date}/ensure` (~1s while `running`) and, when it settles, invalidates
+`['days']` + `['bundle']` so the freshly-imported data flows into the view.
+
+- **Auto-fetch is once per day per session** — an `attemptedRef` set in `App`
+  guards against re-hitting the Oura API every time you revisit a day that
+  legitimately has no data.
+- The header **Refresh** (`⟳`) button **forces** a re-fetch of all three sources
+  (`force: true`, bypassing the guard); it spins and disables while the job runs.
+- A **"Fetching data…"** note shows on the chips row while a job is in flight; a
+  failed job shows a short error note.
+- **Only Oura is a true cloud fetch.** Apple and Stress just re-import whatever
+  local files exist under `backend/workouts/` / `backend/stresscharts/`, so a
+  source that produced nothing is a successful *empty* attempt, not an error —
+  the day simply stays partially populated.
+
+See the backend contract for the endpoints (`POST`/`GET /days/{date}/ensure`,
+`EnsureStatusResponse`) and `CLAUDE.md` for the orchestrator.
 
 ## Conventions
 
