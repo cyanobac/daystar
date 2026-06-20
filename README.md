@@ -229,9 +229,9 @@ relevant catalog plus quick-entry fields (Foods: Date/Time/Qty/Details; Work:
 Date/Start/End/type/Details, where a blank End is an open session and an end
 before the start crosses midnight) and a paged recent list whose rows can be
 **Edit**ed (loads into the form, Submit→Update), **Delete**d, or **Copy**ed.
-Leaving Work's End blank logs an **open** session; reopening the Work screen
-auto-loads that open session with End set to *now*, so one **Update** completes
-it (a clock-in / clock-out flow). It
+Work's End **defaults blank**, so a fresh entry logs an **open** session
+(clock-in); reopening the Work screen auto-loads that open session with End set
+to *now*, so one **Update** completes it (clock-out). It
 talks to the API through Vite's dev proxy (`/api/*`
 → `127.0.0.1:8000`), so start the backend first, then:
 

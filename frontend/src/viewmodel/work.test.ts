@@ -76,14 +76,19 @@ describe('filterWorkTypes', () => {
 })
 
 describe('initialWorkFormState', () => {
-  it('prefills start=end=now with the default type', () => {
+  it('prefills Start = now and End blank (clock-in default), with the default type', () => {
     expect(initialWorkFormState(new Date(2026, 5, 19, 8, 3))).toEqual({
       date: '2026-06-19',
       startTime: '08:03',
-      endTime: '08:03',
+      endTime: '',
       typeId: DEFAULT_WORK_TYPE_ID,
       details: '',
     })
+  })
+
+  it('a fresh entry logs an open session (blank End → null end_ts)', () => {
+    const f = initialWorkFormState(new Date(2026, 5, 19, 8, 3))
+    expect(toStartEndTs(f.date, f.startTime, f.endTime).end_ts).toBeNull()
   })
 })
 
@@ -116,7 +121,7 @@ describe('copyIntoWorkForm', () => {
   }
   const copied = { typeId: 2, details: 'errands' }
 
-  it('refreshes the span to now when not dirty', () => {
+  it('refreshes to a fresh now-range when not dirty (Start now, End blank)', () => {
     const out = copyIntoWorkForm(prev, copied, {
       keepDateRange: false,
       now: new Date(2026, 5, 19, 11, 5),
@@ -124,7 +129,7 @@ describe('copyIntoWorkForm', () => {
     expect(out).toEqual({
       date: '2026-06-19',
       startTime: '11:05',
-      endTime: '11:05',
+      endTime: '',
       typeId: 2,
       details: 'errands',
     })

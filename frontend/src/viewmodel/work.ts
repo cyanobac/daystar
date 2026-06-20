@@ -90,13 +90,17 @@ export function copyIntoWorkForm(
   return { ...range, typeId: copied.typeId, details: copied.details }
 }
 
-/** {date, startTime, endTime} all set to now (a fresh, zero-length range). */
+/**
+ * The date + start/end times for a fresh entry: Start = now, **End blank**. A
+ * blank End makes the default action a "clock-in" (an open session); fill End
+ * (or resume the session later) to complete it.
+ */
 function freshRange(now?: Date): Pick<WorkFormState, 'date' | 'startTime' | 'endTime'> {
   const { date, time } = nowDateTime(now)
-  return { date, startTime: time, endTime: time }
+  return { date, startTime: time, endTime: '' }
 }
 
-/** A fresh, empty form prefilled to `now` (start=end=now, default type). */
+/** A fresh, empty form: Start = now, End blank (open), default type. */
 export function initialWorkFormState(now: Date = new Date()): WorkFormState {
   return { ...freshRange(now), typeId: DEFAULT_WORK_TYPE_ID, details: '' }
 }
