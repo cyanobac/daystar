@@ -290,8 +290,8 @@ export function buildDayOption(
     const x1 = api.coord([api.value(1) as number, 0])[0]
     const cs = params.coordSys as unknown as { y: number; height: number }
     const long = formatDayLong(seg.date)
-    // ~7px per char; show the long form only when it comfortably fits the span.
-    const text = x1 - x0 > long.length * 7 + 8 ? long : formatDayShort(seg.date)
+    // ~8px per char (bold 12px); show the long form only when it comfortably fits.
+    const text = x1 - x0 > long.length * 8 + 8 ? long : formatDayShort(seg.date)
     return {
       type: 'text',
       style: {
@@ -301,7 +301,8 @@ export function buildDayOption(
         textAlign: 'center',
         textVerticalAlign: 'middle',
         fill: c.axisText,
-        fontSize: 11,
+        fontSize: 12,
+        fontWeight: 'bold',
       },
     } as unknown as CustomSeriesRenderItemReturn
   }
