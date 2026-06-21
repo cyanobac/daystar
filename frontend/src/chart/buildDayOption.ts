@@ -66,7 +66,7 @@ const LAYOUT = {
  * (viewport-driven) container; we scale the LAYOUT uniformly to that container's
  * height, so this is the fallback when no measured height is available yet.
  */
-export const CHART_HEIGHT = LAYOUT.events.top + LAYOUT.events.height + 56
+export const CHART_HEIGHT = LAYOUT.events.top + LAYOUT.events.height + 64
 
 /** Zoom-view fallback height; the zoom builder also takes a measured height. */
 export const ZOOM_CHART_HEIGHT = CHART_HEIGHT + 70
@@ -246,32 +246,35 @@ export function buildDayOption(
       z: 0, // behind the line series
     }) as const
 
-  // Day Separators: a heavier vertical line at each midnight, full lane height,
-  // drawn on every grid so adjacent calendar days are visually split.
+  // Day Separators: a heavier vertical line at each midnight running the full
+  // height of the stacked lanes — including the gaps between grids — so adjacent
+  // calendar days read as one continuous divider. Drawn once (bound to grid 0 for
+  // the shared x-mapping) using absolute pixel y from the lane layout; clip is off
+  // for custom series so it isn't trimmed to grid 0's rect.
+  const sepTop = lanes.hypno.top
+  const sepBottom = lanes.events.top + lanes.events.height
   const separatorData = midnightMinutes(anchor, xMax).map((m) => ({ value: [m, m] }))
   const renderDaySeparator = (
-    params: CustomSeriesRenderItemParams,
+    _params: CustomSeriesRenderItemParams,
     api: CustomSeriesRenderItemAPI,
   ): CustomSeriesRenderItemReturn => {
     const x = api.coord([api.value(0) as number, 0])[0]
-    const cs = params.coordSys as unknown as { y: number; height: number }
     return {
       type: 'rect',
-      shape: { x: x - 1, y: cs.y, width: 2, height: cs.height },
+      shape: { x: x - 1, y: sepTop, width: 2, height: sepBottom - sepTop },
       style: { fill: c.daySeparator },
     } as unknown as CustomSeriesRenderItemReturn
   }
-  const daySeparatorSeries = (xAxisIndex: number, yAxisIndex: number) =>
-    ({
-      type: 'custom' as const,
-      name: 'DaySeparator',
-      xAxisIndex,
-      yAxisIndex,
-      data: separatorData,
-      renderItem: renderDaySeparator,
-      silent: true,
-      z: 4, // above the line series so the divider reads clearly
-    }) as const
+  const daySeparatorSeries = {
+    type: 'custom' as const,
+    name: 'DaySeparator',
+    xAxisIndex: 0,
+    yAxisIndex: 0,
+    data: separatorData,
+    renderItem: renderDaySeparator,
+    silent: true,
+    z: 4, // above the line series so the divider reads clearly
+  }
 
   // Day/date labels: one per calendar-day span, centered under the time-axis
   // labels (below the event bars). Long form when the span is wide enough.
@@ -294,7 +297,7 @@ export function buildDayOption(
       style: {
         text,
         x: (x0 + x1) / 2,
-        y: cs.y + cs.height + 24,
+        y: cs.y + cs.height + 34,
         textAlign: 'center',
         textVerticalAlign: 'middle',
         fill: c.axisText,
@@ -368,11 +371,8 @@ export function buildDayOption(
       stressSeries(0, 0),
       stressSeries(1, 1),
       stressSeries(3, 3),
-      // Day Separators on every grid.
-      daySeparatorSeries(0, 0),
-      daySeparatorSeries(1, 1),
-      daySeparatorSeries(2, 2),
-      daySeparatorSeries(3, 3),
+      // Day Separators — one continuous full-height line per midnight.
+      daySeparatorSeries,
       // Day/date row under the time axis (events grid).
       {
         type: 'custom',

@@ -182,8 +182,9 @@ precedence-ordered bars (**Work** drawn first/underneath, then sleep < meditatio
 < run < walk) plus a **thin top marker strip** of **Food/Coffee glyphs** (`F`/`C`,
 grouped + staggered when logged within 15 min, combined popover incl. food score) —
 with full-height stress shading and a linked crosshair. The X-axis uses **12-hour
-`am`/`pm` labels**, **Day Separator** lines mark each **midnight** across every lane
-(heavier than the 3h grid), and a **day/date row** under the time labels names each
+`am`/`pm` labels**, **Day Separator** lines run continuously through all lanes (and
+the gaps between them) at each **midnight** (heavier than the 3h grid), and a
+**day/date row** under the time labels names each
 calendar day (`Fri 2026-05-29`, or `Fri` when narrow). **Dark mode is the
 default** (toggle in the header); **hovering** an event/marker shows its detail
 (tooltips wrap at ~40ch); **clicking** a *zoomable* event (sleep/meditation/run/

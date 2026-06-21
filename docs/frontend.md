@@ -122,7 +122,8 @@ stage code) and color is applied in the chart/components from the active theme.
   full-height stress shading behind them. The X-axis ticks are **12-hour clock
   labels** (`4 am` / `1 pm`; the tooltip keeps off-the-hour minutes, `4:30 pm`).
   **Day Separator** lines (a heavier vertical rule than the 3h grid, `chart.daySeparator`)
-  are drawn at each **midnight** across every lane, and a **day/date row** sits
+  run continuously at each **midnight** through all lanes and the gaps between them,
+  and a **day/date row** sits
   under the time labels naming each calendar day in the window (`Fri 2026-05-29`,
   or just `Fri` when the span is too narrow) — both derived from
   `viewmodel/circadian.ts:midnightMinutes` / `daySegments`. The lane
