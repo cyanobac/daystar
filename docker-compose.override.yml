@@ -1,0 +1,46 @@
+# Dev overrides — auto-loaded by `docker compose up`.
+#
+# Bind-mounts source for live editing, runs uvicorn --reload + the Vite dev
+# server (HMR), and publishes the host ports the old manual workflow used.
+services:
+  dev-db:
+    # Keep the DB reachable from host-side CLIs/tools at 127.0.0.1:3307.
+    ports:
+      - "3307:3306"
+
+  api:
+    # Bind-mount the source over the editable install so .py edits reload live.
+    volumes:
+      - ./backend:/app
+    environment:
+      DEBUG: "true"
+    command:
+      - uvicorn
+      - daystar.api.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+    ports:
+      - "8000:8000"
+
+  web:
+    # Vite dev server with HMR; its proxy targets the api service.
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      # Anonymous volume so the container's node_modules (musl native binaries,
+      # e.g. esbuild/rollup) stays isolated from the host's (glibc) — without it
+      # the bind-mount would cross-contaminate both.
+      - /app/node_modules
+    environment:
+      VITE_API_TARGET: http://api:8000
+    # `npm ci` (not install) never rewrites package-lock.json; guarded so it only
+    # runs when the isolated node_modules is empty.
+    command: sh -c "[ -x node_modules/.bin/vite ] || npm ci; npm run dev -- --host 0.0.0.0"
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api

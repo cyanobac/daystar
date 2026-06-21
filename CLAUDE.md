@@ -317,8 +317,11 @@ adding tables or importers.
 ## Commands
 
 ```bash
-# Start the database (MariaDB on host port 3307)
-docker compose up -d
+# Full dev stack in one step (db + api + frontend) — see Docker section below
+docker compose up                # db (3307), api (8000), Vite HMR web (5173)
+
+# Or just the database (when running api/frontend from the host venv/npm)
+docker compose up -d dev-db      # MariaDB on host port 3307
 
 # Python env + editable install (run from backend/)
 cd backend
@@ -362,6 +365,38 @@ npm run lint           # eslint
 npm run test           # vitest unit tests
 npm run gen:types      # regenerate src/api/types.gen.ts from the live /openapi.json
 ```
+
+## Docker / deployment
+
+The whole stack runs from **three compose files** so one command replaces the old
+three-step startup (DB docker + `daystar-api` + `npm run dev`):
+
+- **`docker-compose.yml`** (base) — the `dev-db` (MariaDB) + `api` (FastAPI/uvicorn)
+  services shared by dev and prod. The api container reaches the DB over the compose
+  network at **`dev-db:3306`** via `MARIADB_HOST`/`MARIADB_PORT` set in the service
+  `environment:` (overriding the `.env` values, which target the host-mapped
+  `127.0.0.1:3307` that host-side CLIs use). The `web` service is **not** in the base
+  — it differs fundamentally between dev (Vite/HMR) and prod (nginx static), so each
+  override defines its own.
+- **`docker-compose.override.yml`** (dev; auto-loaded by `docker compose up`) —
+  bind-mounts `./backend` over the editable install and runs `uvicorn … --reload`,
+  publishes `8000`/`3307`, and adds a **`web`** service (`node:22-alpine`) running
+  the **Vite dev server** with HMR on `5173`, its proxy targeting `http://api:8000`
+  via `VITE_API_TARGET`. Edits to `.py`/`.tsx` reload live, no rebuild.
+- **`docker-compose.prod.yml`** (deploy override) — adds the **nginx** `web`
+  (`./frontend` multi-stage build: static SPA + `/api/*` reverse-proxy to `api`,
+  single origin/no CORS), `restart: unless-stopped`, and persistent volumes for the
+  backend data dirs. Deploy with:
+  `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`.
+  TLS/domain (e.g. a Caddy front for the Hetzner VM) is deliberately deferred.
+
+`backend/Dockerfile` (`python:3.12-slim`, compiles the `mariadb` connector) and
+`frontend/Dockerfile` (node build → nginx serve, with `frontend/nginx.conf`) back
+the images. **DB host is configurable**: `config.py:MARIADB_HOST` (default
+`127.0.0.1` keeps host-side CLIs working). The data dirs (`assemblies`, `bundles`,
+`backups`, `workouts`, `stresscharts`) are bind-mounted in dev and volume/bind-mounted
+in prod. **CI is unaffected** — it builds the package/frontend directly, not via
+compose.
 
 Dependencies and console-script entry points (`daystar-assemble-oura`,
 `daystar-assemble-apple`, `daystar-import-oura`, `daystar-import-apple`,

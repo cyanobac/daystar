@@ -31,6 +31,7 @@ the web UI lives in `frontend/`.
 - [The data pipeline](#the-data-pipeline)
 - [Running the API](#running-the-api)
 - [Running the frontend](#running-the-frontend)
+- [Running with Docker (one-command dev + deploy)](#running-with-docker-one-command-dev--deploy)
 - [Testing](#testing)
 - [Lint & format](#lint--format)
 - [Database & schema](#database--schema)
@@ -117,7 +118,8 @@ cp .env.example .env
 $EDITOR .env
 
 # 3. Start MariaDB (host port 3307 -> container 3306)
-docker compose up -d
+docker compose up -d dev-db
+# (or `docker compose up` to run the FULL stack in containers — see Docker below)
 
 # 4. Create the Python env and install the package (editable, with dev extras)
 cd backend
@@ -272,6 +274,34 @@ The frontend is documented in [`docs/frontend.md`](docs/frontend.md) (the origin
 design plan is [`docs/plans/frontend/phase1_spec.md`](docs/plans/frontend/phase1_spec.md)).
 Point the dev proxy elsewhere with `VITE_API_TARGET` if the API isn't on `:8000`.
 
+## Running with Docker (one-command dev + deploy)
+
+The whole stack — **db + api + frontend** — runs from compose, so you no longer
+start MariaDB, the API, and Vite separately:
+
+```bash
+docker compose up            # db (3307), api (8000), Vite HMR web (5173)
+```
+
+This uses two files merged automatically: **`docker-compose.yml`** (base: `dev-db`
++ `api`) and **`docker-compose.override.yml`** (dev: bind-mounts source for live
+edits, `uvicorn --reload`, and a `node` container running the Vite dev server with
+HMR). Edit a `.py` or `.tsx` and it reloads — no rebuild. The api container reaches
+the DB at **`dev-db:3306`** over the compose network (set via `MARIADB_HOST`); your
+host-side venv CLIs keep using `127.0.0.1:3307` unchanged.
+
+For a **production-shaped** stack — nginx serving the built SPA and reverse-proxying
+`/api/*` to the API (single origin, no CORS) — use the deploy override:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# -> http://localhost (SPA + /api proxy), restart policies, persistent data volumes
+```
+
+This is the foundation for deploying to a cloud VM (e.g. Hetzner). TLS/domain
+termination (a Caddy/nginx front) is a deliberate follow-up. Dockerfiles live at
+`backend/Dockerfile` and `frontend/Dockerfile` (+ `frontend/nginx.conf`).
+
 ## Testing
 
 Tests live in `backend/tests/` (pytest). From `backend/` with the venv active:
@@ -340,7 +370,8 @@ All settings come from `.env` at the repo root (loaded once by
 | `MARIADB_ROOT_PASSWORD` | ✓ | — | MariaDB root password (docker compose). |
 | `MARIADB_USER` / `MARIADB_PASSWORD` | ✓ | — | Application DB credentials. |
 | `MARIADB_DATABASE` | ✓ | — | Dev database name (e.g. `daystar_dev`). |
-| `MARIADB_PORT` | ✓ | `3307` | Host port for MariaDB. |
+| `MARIADB_HOST` | | `127.0.0.1` | DB host. Host-side CLIs use the default; the api container sets it to `dev-db` (compose service). |
+| `MARIADB_PORT` | ✓ | `3307` | DB port (host-mapped `3307` for CLIs; the api container uses `3306` over the compose network). |
 | `MARIADB_POOL_SIZE` | | `5` | Connection pool size. |
 | `OURA_TOKEN` | ✓ | — | Oura personal access token. |
 | `LOCAL_TZ` | ✓ | — | IANA timezone (e.g. `America/Phoenix`); timestamps are stored as naive local. |

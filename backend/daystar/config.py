@@ -14,6 +14,9 @@ class Config:
     MARIADB_USER = os.getenv("MARIADB_USER")
     MARIADB_PASSWORD = os.getenv("MARIADB_PASSWORD")
     MARIADB_DATABASE = os.getenv("MARIADB_DATABASE")
+    # Default 127.0.0.1 keeps host-side CLIs talking to the docker-mapped port;
+    # the api container overrides this to the compose service name "dev-db".
+    MARIADB_HOST = os.getenv("MARIADB_HOST", "127.0.0.1")
     MARIADB_PORT = int(os.getenv("MARIADB_PORT", "3307"))
     MARIADB_POOL_SIZE = int(os.getenv("MARIADB_POOL_SIZE", "5"))
     API_HOST = os.getenv("API_HOST", "127.0.0.1")
