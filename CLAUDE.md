@@ -181,7 +181,11 @@ X-axis** — hypnogram, HR, HRV (line lanes) and an events lane of overlapping
 precedence-ordered bars (**Work** drawn first/underneath, then sleep < meditation
 < run < walk) plus a **thin top marker strip** of **Food/Coffee glyphs** (`F`/`C`,
 grouped + staggered when logged within 15 min, combined popover incl. food score) —
-with full-height stress shading and a linked crosshair. **Dark mode is the
+with full-height stress shading and a linked crosshair. The X-axis uses **12-hour
+`am`/`pm` labels**, **Day Separator** lines run continuously through all lanes (and
+the gaps between them) at each **midnight** (heavier than the 3h grid), and a
+**day/date row** under the time labels names each
+calendar day (`Fri 2026-05-29`, or `Fri` when narrow). **Dark mode is the
 default** (toggle in the header); **hovering** an event/marker shows its detail
 (tooltips wrap at ~40ch); **clicking** a *zoomable* event (sleep/meditation/run/
 walk) **zooms** into its time window. Clicking a **Work bar**, **Food/Coffee
@@ -223,8 +227,9 @@ Structure (`frontend/src/`):
   (`windowMinutes`, `centeringOffsetMin`, `clampOffsetHours`, `effectiveAnchor`,
   `windowDates`) and the `ViewWindow` type.
 - `viewmodel/` — pure **bundle → chart** transforms (the tested core), each with a
-  `*.test.ts`: `circadian.ts` (minutes-from-anchor + axis labels; ECharts never
-  sees timestamps), `series.ts` (`expandSeries`; `buildMergedHr`/`buildMergedHrv` —
+  `*.test.ts`: `circadian.ts` (minutes-from-anchor + 12h `am`/`pm` axis labels;
+  `midnightMinutes` + `daySegments`/`formatDayShort`/`formatDayLong` feed the Day
+  Separators and the day/date row; ECharts never sees timestamps), `series.ts` (`expandSeries`; `buildMergedHr`/`buildMergedHrv` —
   Option C highest-resolution-wins merge), `hypnogram.ts` (stepped sleep stages),
   `events.ts` (precedence-ordered `TimelineEvent` bars incl. Work + `buildFoodMarkers`
   flat food/coffee `FoodMarker`s — one per glyph, grouped within 15 min;

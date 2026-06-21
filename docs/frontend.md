@@ -119,13 +119,21 @@ stage code) and color is applied in the chart/components from the active theme.
   to ~40ch (`extraCssText`) so long work/food text wraps taller, not wider. The
   X-axis max is `window.minutes` (1440 / 2160 / 2880) and `window.anchor` is
   threaded to the builders. Linked crosshair + unified tooltip over the data lanes;
-  full-height stress shading behind them. The lane
+  full-height stress shading behind them. The X-axis ticks are **12-hour clock
+  labels** (`4 am` / `1 pm`; the tooltip keeps off-the-hour minutes, `4:30 pm`).
+  **Day Separator** lines (a heavier vertical rule than the 3h grid, `chart.daySeparator`)
+  run continuously at each **midnight** through all lanes and the gaps between them,
+  and a **day/date row** sits
+  under the time labels naming each calendar day in the window (`Fri 2026-05-29`,
+  or just `Fri` when the span is too narrow) — both derived from
+  `viewmodel/circadian.ts:midnightMinutes` / `daySegments`. The lane
   `LAYOUT` is tuned for the `CHART_HEIGHT` baseline and **scaled uniformly** to the
   measured `height` so the chart fills the viewport while keeping its proportions.
 - `buildZoomOption.ts` — the zoom `option`: the selected event's time window
   across only its relevant lanes, y-axes autoscaled to the event. Reuses the
   day-wide series builders (passed the window `anchor`) and just windows the
-  X-axis; the active view mode/offset don't affect zoom.
+  X-axis; the active view mode/offset don't affect zoom. Day Separator lines are
+  drawn for any midnight inside the zoomed window (e.g. a sleep crossing midnight).
 - `zoomLayout.ts` (unit-tested) — pure `lanesForKind(kind)` and
   `computeLaneGrids(n, totalHeight)` (stack N lanes filling the height).
 - `chartShared.ts` — helpers shared by both builders so they can't drift:

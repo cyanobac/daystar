@@ -14,8 +14,9 @@ per-day JSON "bundle" over an HTTP API.
   that feeds the frontend.
 - **React/Vite/TypeScript + ECharts day view** (`frontend/`) — an interactive
   timeline: navigate days and see a hypnogram, HR, HRV, an events lane, and stress
-  shading on a shared circadian axis; **dark mode by default**, **hover** an event
-  for its details, and **click** to **zoom** into a single event. See
+  shading on a shared circadian axis with **12-hour clock labels**, **Day Separator**
+  lines at each midnight, and a day/date row; **dark mode by default**, **hover** an
+  event for its details, and **click** to **zoom** into a single event. See
   [`docs/frontend.md`](docs/frontend.md).
 
 Backend code lives in the **`daystar` package** under `backend/` (Python 3.12);

@@ -1,10 +1,15 @@
-import type { EChartsOption } from 'echarts'
+import type {
+  CustomSeriesRenderItemAPI,
+  CustomSeriesRenderItemParams,
+  CustomSeriesRenderItemReturn,
+  EChartsOption,
+} from 'echarts'
 import type { BundleResponse } from '../api/client'
 import type { Theme } from '../theme/theme'
 import type { TimelineEvent } from '../viewmodel/events'
 import { buildMergedHr, buildMergedHrv, type LineData } from '../viewmodel/series'
 import { buildHypnogram, STAGE_LABELS } from '../viewmodel/hypnogram'
-import { toCircadianMinutes, formatCircadianLabel } from '../viewmodel/circadian'
+import { toCircadianMinutes, formatCircadianLabel, midnightMinutes } from '../viewmodel/circadian'
 import { ZOOM_CHART_HEIGHT } from './buildDayOption'
 import {
   axisRange,
@@ -88,6 +93,38 @@ export function buildZoomOption(
     }),
   )
 
+  // Day Separators for any midnight inside the zoomed window (e.g. a sleep that
+  // crosses midnight): one continuous full-height line spanning all lanes and the
+  // gaps between them — mirrors the day view.
+  const sepTop = grids[0].top
+  const sepBottom = grids[grids.length - 1].top + grids[grids.length - 1].height
+  const separatorData = midnightMinutes(anchor, winEnd)
+    .filter((m) => m > winStart)
+    .map((m) => ({ value: [m, m] }))
+  const renderDaySeparator = (
+    _params: CustomSeriesRenderItemParams,
+    api: CustomSeriesRenderItemAPI,
+  ): CustomSeriesRenderItemReturn => {
+    const x = api.coord([api.value(0) as number, 0])[0]
+    return {
+      type: 'rect',
+      shape: { x: x - 1, y: sepTop, width: 2, height: sepBottom - sepTop },
+      style: { fill: c.daySeparator },
+    } as unknown as CustomSeriesRenderItemReturn
+  }
+  const separatorSeries = [
+    {
+      type: 'custom' as const,
+      name: 'DaySeparator',
+      xAxisIndex: 0,
+      yAxisIndex: 0,
+      data: separatorData,
+      renderItem: renderDaySeparator,
+      silent: true,
+      z: 4,
+    },
+  ]
+
   return {
     animation: false,
     grid,
@@ -117,6 +154,6 @@ export function buildZoomOption(
         return lines.join('<br/>')
       },
     },
-    series,
+    series: [...series, ...separatorSeries],
   }
 }

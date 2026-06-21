@@ -12,6 +12,7 @@ export interface ChartChrome {
   hrLine: string
   hrvLine: string
   ruler: string // grid split lines (3h rulers)
+  daySeparator: string // heavier vertical line at each midnight (Day Separator)
   panelBorder: string // thin border around each grid
   axisText: string // axis labels + names
   tooltipBg: string
@@ -56,6 +57,7 @@ export const lightTheme: Theme = {
     hrLine: '#c0392b',
     hrvLine: '#2980b9',
     ruler: '#eee',
+    daySeparator: '#9aa0a8', // mid-gray divider, heavier than the 3h rulers
     panelBorder: '#ddd',
     axisText: '#6e7079', // ECharts' default axis text color
     tooltipBg: '#fff',
@@ -83,6 +85,7 @@ export const darkTheme: Theme = {
     hrLine: '#ff6b5e',
     hrvLine: '#5aa9e6',
     ruler: '#26262a', // dim neutral grey grid lines
+    daySeparator: '#5c5c66', // brighter divider, heavier than the 3h rulers
     panelBorder: '#3a3a40',
     axisText: '#9a98a4',
     tooltipBg: '#26262b',
