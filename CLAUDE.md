@@ -254,8 +254,9 @@ Structure (`frontend/src/`):
   tree-shaken instance; a `ResizeObserver` (`hooks/useElementSize.ts`) measures the
   flex-filled chart card so the chart fills the viewport).
 - `components/` (`DayHeader` — one uniform-height control row: date-picker button,
-  ←, ±3h offset steps + a compact reset, →, a **View Mode** dropdown (24/36/48h), a
-  **Custom** dropdown opening the +Foods/+Work/+Note entry screens, Refresh, theme
+  ←, ±3h offset steps, →, then a compact offset reset (kept right of → so buttons
+  never shift), a **View Mode** dropdown (labelled with the active mode, 24/36/48h),
+  a **Custom** dropdown opening the +Foods/+Work/+Note entry screens, Refresh, theme
   toggle; `MenuButton` (the reusable click-to-open popup menu used for View
   Mode/Custom), `SummaryChips` — Sleep/Meditation/Workouts/**Work**/**Food**/
   **Coffee**/Stress/**Notes** chips doubling as the events-lane legend; the

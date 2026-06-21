@@ -38,9 +38,11 @@ function offsetLabel(hours: number): string {
 }
 
 /**
- * The single header control row. Left cluster: Date (+ picker), Prev, −3h,
- * [reset], +3h, Next. Right cluster: View Mode menu, Custom (entry) menu, Refresh,
- * theme toggle. Every control is the same 40px height.
+ * The single header control row. Left cluster: Date (+ picker), Prev, −3h, +3h,
+ * Next, then the offset [reset] (shown only when offset ≠ 0, kept to the right of
+ * Next so the −3h/+3h/Next buttons never shift). Right cluster: View Mode menu
+ * (labelled with the active mode), Custom (entry) menu, Refresh, theme toggle.
+ * Every control is the same 40px height.
  */
 export function DayHeader({
   day,
@@ -116,17 +118,6 @@ export function DayHeader({
           ◀ −3h
         </button>
 
-        {offsetHours !== 0 && (
-          <button
-            className="hbtn offset-reset"
-            onClick={onResetOffset}
-            title="Reset offset to 04:00"
-            aria-label="Reset window offset"
-          >
-            ↺ {offsetLabel(offsetHours)}
-          </button>
-        )}
-
         <button
           className="hbtn offset-btn"
           onClick={() => onOffset(3)}
@@ -140,9 +131,20 @@ export function DayHeader({
           →
         </button>
 
+        {offsetHours !== 0 && (
+          <button
+            className="hbtn offset-reset"
+            onClick={onResetOffset}
+            title="Reset offset to 04:00"
+            aria-label="Reset window offset"
+          >
+            ↺ {offsetLabel(offsetHours)}
+          </button>
+        )}
+
         <MenuButton
           className="header-spacer"
-          label="View Mode"
+          label={viewMode}
           ariaLabel="View mode"
           items={viewItems}
         />

@@ -156,10 +156,11 @@ stage code) and color is applied in the chart/components from the active theme.
   `ViewWindow { anchor, minutes }` type threaded to the chart.
 - `components/` — `DayHeader` (a **single control row**, every control the same
   40px height; left cluster: the date title (`Sat 2026-02-28`) — a **button that
-  opens a native `<input type="date">`** (`max=today`) — then **←**, **◀ −3h**, a
-  **compact offset reset** (`↺ +3h`, shown only when offset ≠ 0; click re-aligns),
-  **+3h ▶**, **→**; right cluster (pushed right): a **View Mode** dropdown
-  (`MenuButton` → 24h/36h/48h, current checked), a **Custom** dropdown (+ Foods /
+  opens a native `<input type="date">`** (`max=today`) — then **←**, **◀ −3h**,
+  **+3h ▶**, **→**, then a **compact offset reset** (`↺ +3h`, shown only when offset
+  ≠ 0; click re-aligns) kept **to the right of →** so the −3h/+3h/Next buttons never
+  shift; right cluster (pushed right): a **View Mode** dropdown (`MenuButton`,
+  **labelled with the active mode** — 24h/36h/48h, current checked), a **Custom** dropdown (+ Foods /
   + Work / + Note, opening the entry screens), a **Refresh** (`⟳`) button, and the
   theme toggle), `MenuButton` (a reusable click-to-open popup menu — toggle, then
   click-away/Esc close — with a static label), `SummaryChips` (at-a-glance
