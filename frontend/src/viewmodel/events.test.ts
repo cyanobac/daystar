@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BundleResponse } from '../api/client'
-import { buildTimelineEvents, buildFoodMarkers, isZoomableKind } from './events'
+import { buildTimelineEvents, buildFoodMarkers, buildNoteMarkers, isZoomableKind } from './events'
 
 const DAY_START = '2026-02-26T04:00:00'
 const anchor = new Date(DAY_START)
@@ -13,6 +13,7 @@ function bundle(opts: {
   work?: { start: string; end: string | null; work_type?: { name?: string }; details?: string }[]
   meals?: { start: string; food?: { name?: string }; qty?: number; details?: string }[]
   coffee?: { start: string; food?: { name?: string }; qty?: number; details?: string }[]
+  notes?: { id?: number; timestamp: string; note_type?: string; text?: string }[]
 }): BundleResponse {
   return {
     day_start: DAY_START,
@@ -22,6 +23,7 @@ function bundle(opts: {
     work: opts.work ?? [],
     meals: opts.meals ?? [],
     coffee: opts.coffee ?? [],
+    notes: opts.notes ?? [],
   } as unknown as BundleResponse
 }
 
@@ -132,5 +134,39 @@ describe('buildFoodMarkers', () => {
   it('drops foods outside the window', () => {
     const b = bundle({ coffee: [{ start: '2026-02-27T10:00:00', food: { name: 'Coffee' } }] })
     expect(buildFoodMarkers(b, anchor, WINDOW)).toEqual([])
+  })
+})
+
+describe('buildNoteMarkers', () => {
+  it('places a note glyph at its timestamp, carrying the note for click-to-edit', () => {
+    const b = bundle({
+      notes: [{ id: 7, timestamp: '2026-02-26T09:00:00', note_type: 'day', text: 'Felt great' }],
+    })
+    const markers = buildNoteMarkers(b, anchor, WINDOW)
+    expect(markers).toHaveLength(1)
+    expect(markers[0].glyph).toBe('N')
+    expect(markers[0].atMin).toBe(300) // 09:00 -> 5h after 04:00
+    expect(markers[0].note.id).toBe(7)
+    expect(markers[0].detail.title).toBe('Note')
+  })
+
+  it('groups notes within 15 minutes (shared anchor/detail, staggered slots)', () => {
+    const b = bundle({
+      notes: [
+        { id: 1, timestamp: '2026-02-26T09:00:00', text: 'first' },
+        { id: 2, timestamp: '2026-02-26T09:10:00', text: 'second' },
+      ],
+    })
+    const markers = buildNoteMarkers(b, anchor, WINDOW)
+    expect(markers.map((m) => m.slot)).toEqual([0, 1])
+    expect(markers.every((m) => m.slots === 2)).toBe(true)
+    expect(markers[0].atMin).toBe(markers[1].atMin)
+    expect(markers[0].detail).toBe(markers[1].detail)
+    expect(markers[0].detail.title).toBe('Notes')
+  })
+
+  it('drops notes outside the window', () => {
+    const b = bundle({ notes: [{ timestamp: '2026-02-27T10:00:00', text: 'late' }] })
+    expect(buildNoteMarkers(b, anchor, WINDOW)).toEqual([])
   })
 })

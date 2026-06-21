@@ -179,9 +179,11 @@ stays locked to the contract via TS types **codegen'd from `/openapi.json`** wit
 The view is one ECharts instance: **four stacked grids on a shared circadian
 X-axis** — hypnogram, HR, HRV (line lanes) and an events lane of overlapping
 precedence-ordered bars (**Work** drawn first/underneath, then sleep < meditation
-< run < walk) plus a **thin top marker strip** of **Food/Coffee glyphs** (`F`/`C`,
-grouped + staggered when logged within 15 min, combined popover incl. food score) —
-with full-height stress shading and a linked crosshair. The X-axis uses **12-hour
+< run < walk) plus a **thin top marker strip** of **Food/Coffee/Note glyphs**
+(`F`/`C`/`N`, grouped + staggered within their own kind when logged within 15 min,
+combined popover incl. food score / note text) — each glyph's **left edge** sits at
+its start time (group members tile to the right) — with full-height stress shading
+and a linked crosshair. The X-axis uses **12-hour
 `am`/`pm` labels**, **Day Separator** lines run continuously through all lanes (and
 the gaps between them) at each **midnight** (heavier than the 3h grid), and a
 **day/date row** under the time labels names each
@@ -189,8 +191,8 @@ calendar day (`Fri 2026-05-29`, or `Fri` when narrow). **Dark mode is the
 default** (toggle in the header); **hovering** an event/marker shows its detail
 (tooltips wrap at ~40ch); **clicking** a *zoomable* event (sleep/meditation/run/
 walk) **zooms** into its time window. Clicking a **Work bar**, **Food/Coffee
-glyph**, or **Notes chip** instead opens the matching entry screen **pre-loaded for
-editing**. The window can be **widened** (24h / 36h
+glyph**, **Note glyph**, or **Notes chip** instead opens the matching entry screen
+**pre-loaded for editing**. The window can be **widened** (24h / 36h
 / 48h, centered on the selected day) and **offset** earlier/later (±3h steps,
 clamped ±12h) to frame a sleep that crosses the 04:00 boundary — a **`ViewWindow
 { anchor, minutes }`** (from `state/viewWindow.ts`) is threaded to the builders
@@ -232,7 +234,8 @@ Structure (`frontend/src/`):
   Separators and the day/date row; ECharts never sees timestamps), `series.ts` (`expandSeries`; `buildMergedHr`/`buildMergedHrv` —
   Option C highest-resolution-wins merge), `hypnogram.ts` (stepped sleep stages),
   `events.ts` (precedence-ordered `TimelineEvent` bars incl. Work + `buildFoodMarkers`
-  flat food/coffee `FoodMarker`s — one per glyph, grouped within 15 min;
+  flat food/coffee `FoodMarker`s + `buildNoteMarkers` `NoteMarker`s — one per glyph,
+  grouped within 15 min via the shared `groupWithin` helper;
   `isZoomableKind` gate; work bars carry their `source` DTO for click-to-edit),
   `eventDetails.ts` (per-kind `{title, rows}` incl. `workDetail`/`foodGroupDetail`
   with food score, durations HH:MM), `stress.ts`,

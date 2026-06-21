@@ -271,6 +271,7 @@ export default function App() {
           onExit={() => setSelected(null)}
           onEditWork={(session) => openWork(session)}
           onEditFood={(food) => openFoods(food)}
+          onEditNote={(note) => openNotes(note)}
         />
       ) : (
         <p className="chart-placeholder">Loading chart…</p>

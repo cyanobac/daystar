@@ -7,7 +7,7 @@ import type {
 import type { BundleResponse } from '../api/client'
 import type { Theme } from '../theme/theme'
 import { buildMergedHr, buildMergedHrv } from '../viewmodel/series'
-import type { FoodMarker, TimelineEvent } from '../viewmodel/events'
+import type { FoodMarker, NoteMarker, TimelineEvent } from '../viewmodel/events'
 import type { EventDetail } from '../viewmodel/eventDetails'
 import { buildStressIntervals } from '../viewmodel/stress'
 import { buildHypnogram, STAGE_LABELS } from '../viewmodel/hypnogram'
@@ -102,6 +102,7 @@ export function buildDayOption(
   theme: Theme,
   events: TimelineEvent[],
   markers: FoodMarker[],
+  noteMarkers: NoteMarker[],
   window: ViewWindow,
   height: number = CHART_HEIGHT,
 ): EChartsOption {
@@ -177,44 +178,51 @@ export function buildDayOption(
     return { type: 'group', children } as unknown as CustomSeriesRenderItemReturn
   }
 
-  // Food/coffee glyphs: one data item per glyph (so each is individually
+  // Food/coffee/note glyphs: one data item per glyph (so each is individually
   // clickable), drawn as a small colored chip in the top marker strip. Items in a
-  // group share an anchor and are staggered side-by-side via slot/slots.
-  const markerData = markers.map((m) => ({ value: [m.atMin, m.atMin] }))
-  const renderMarker = (
-    params: CustomSeriesRenderItemParams,
-    api: CustomSeriesRenderItemAPI,
-  ): CustomSeriesRenderItemReturn => {
-    const m = markers[params.dataIndex]
-    if (!m) return { type: 'group', children: [] } as unknown as CustomSeriesRenderItemReturn
-    const cx = api.coord([api.value(0) as number, 0])[0]
-    const cs = params.coordSys as unknown as { y: number; height: number }
-    const cyTop = cs.y + (MARKER_STRIP_H - MARKER_CHIP_H) / 2
-    const x = cx - (m.slots * MARKER_CHIP_W) / 2 + m.slot * MARKER_CHIP_W
-    return {
-      type: 'group',
-      children: [
-        {
-          type: 'rect',
-          shape: { x, y: cyTop, width: MARKER_CHIP_W - 1, height: MARKER_CHIP_H, r: 3 },
-          style: { fill: theme.event[m.kind] },
-        },
-        {
-          type: 'text',
-          style: {
-            text: m.glyph,
-            x: x + (MARKER_CHIP_W - 1) / 2,
-            y: cyTop + MARKER_CHIP_H / 2,
-            textAlign: 'center',
-            textVerticalAlign: 'middle',
-            fill: c.glyphText,
-            fontSize: 10,
-            fontWeight: 'bold',
+  // group share an anchor and are staggered side-by-side via slot/slots. The
+  // glyph's LEFT EDGE sits at its start time (slot 0), with later members tiled to
+  // the right.
+  type GlyphChip = { atMin: number; slot: number; glyph: string }
+  const glyphData = (items: GlyphChip[]) => items.map((m) => ({ value: [m.atMin, m.atMin] }))
+  const makeGlyphRenderer =
+    (items: GlyphChip[], fillOf: (i: number) => string) =>
+    (
+      params: CustomSeriesRenderItemParams,
+      api: CustomSeriesRenderItemAPI,
+    ): CustomSeriesRenderItemReturn => {
+      const m = items[params.dataIndex]
+      if (!m) return { type: 'group', children: [] } as unknown as CustomSeriesRenderItemReturn
+      const cx = api.coord([api.value(0) as number, 0])[0]
+      const cs = params.coordSys as unknown as { y: number; height: number }
+      const cyTop = cs.y + (MARKER_STRIP_H - MARKER_CHIP_H) / 2
+      const x = cx + m.slot * MARKER_CHIP_W
+      return {
+        type: 'group',
+        children: [
+          {
+            type: 'rect',
+            shape: { x, y: cyTop, width: MARKER_CHIP_W - 1, height: MARKER_CHIP_H, r: 3 },
+            style: { fill: fillOf(params.dataIndex) },
           },
-        },
-      ],
-    } as unknown as CustomSeriesRenderItemReturn
-  }
+          {
+            type: 'text',
+            style: {
+              text: m.glyph,
+              x: x + (MARKER_CHIP_W - 1) / 2,
+              y: cyTop + MARKER_CHIP_H / 2,
+              textAlign: 'center',
+              textVerticalAlign: 'middle',
+              fill: c.glyphText,
+              fontSize: 10,
+              fontWeight: 'bold',
+            },
+          },
+        ],
+      } as unknown as CustomSeriesRenderItemReturn
+    }
+  const renderMarker = makeGlyphRenderer(markers, (i) => theme.event[markers[i].kind])
+  const renderNoteMarker = makeGlyphRenderer(noteMarkers, () => theme.note)
 
   // Stress bands: full-height pastel rects behind a lane, one per grid.
   const stressData = stress.map((s) => ({
@@ -411,7 +419,7 @@ export function buildDayOption(
         name: 'Markers',
         xAxisIndex: 2,
         yAxisIndex: 2,
-        data: markerData,
+        data: glyphData(markers),
         renderItem: renderMarker,
         z: 3, // above the event bars
         tooltip: {
@@ -419,6 +427,23 @@ export function buildDayOption(
           extraCssText: DETAIL_TOOLTIP_CSS,
           formatter: (p) => {
             const m = markers[(p as { dataIndex: number }).dataIndex]
+            return m ? eventTooltipHtml(m.detail) : ''
+          },
+        },
+      },
+      {
+        type: 'custom',
+        name: 'NoteMarkers',
+        xAxisIndex: 2,
+        yAxisIndex: 2,
+        data: glyphData(noteMarkers),
+        renderItem: renderNoteMarker,
+        z: 3, // above the event bars, same strip as food/coffee glyphs
+        tooltip: {
+          trigger: 'item',
+          extraCssText: DETAIL_TOOLTIP_CSS,
+          formatter: (p) => {
+            const m = noteMarkers[(p as { dataIndex: number }).dataIndex]
             return m ? eventTooltipHtml(m.detail) : ''
           },
         },

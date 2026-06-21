@@ -10,6 +10,7 @@ type SessionDTO = components['schemas']['SessionDTO']
 type WorkoutDTO = components['schemas']['WorkoutDTO']
 type WorkSessionDTO = components['schemas']['WorkSessionDTO']
 type FoodEventDTO = components['schemas']['FoodEventDTO']
+type NoteDTO = components['schemas']['NoteDTO']
 
 /** One member of a food/coffee point marker (see viewmodel/events.ts). */
 export interface FoodMember {
@@ -169,6 +170,19 @@ export function foodGroupDetail(members: FoodMember[]): EventDetail {
     const scoreStr = score != null ? ` · score ${signed(score)}` : ''
     const details = f.details ? ` — ${f.details}` : ''
     return { label: clock(f.start), value: `${foodName(f)}${qty}${scoreStr}${details}` }
+  })
+  return { title, rows }
+}
+
+/**
+ * Combined popover for a note point marker: one row per note (clock-time label,
+ * "Type — text" value), titled "Note" or "Notes" for a group.
+ */
+export function noteGroupDetail(notes: NoteDTO[]): EventDetail {
+  const title = notes.length > 1 ? 'Notes' : 'Note'
+  const rows: DetailRow[] = notes.map((n) => {
+    const type = n.note_type ? `${titleCase(n.note_type)} — ` : ''
+    return { label: clock(n.timestamp), value: `${type}${n.text ?? ''}` }
   })
   return { title, rows }
 }
