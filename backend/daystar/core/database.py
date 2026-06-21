@@ -56,11 +56,13 @@ def _get_pool():
                     # get_connection()'s finally before the connection goes back
                     # to the pool.
                     pool_reset_connection=False,
-                    # Use 127.0.0.1, not "localhost": the MariaDB connector treats
-                    # "localhost" as a request to use a unix socket (ignoring the
-                    # port), but the DB is reachable only over TCP on the
-                    # docker-mapped port.
-                    host="127.0.0.1",
+                    # Use a real host/IP, never "localhost": the MariaDB connector
+                    # treats "localhost" as a request to use a unix socket
+                    # (ignoring the port), but the DB is reachable only over TCP.
+                    # Defaults to 127.0.0.1 (the docker-mapped port) for host-side
+                    # CLIs; the api container sets MARIADB_HOST=dev-db to reach the
+                    # DB over the compose network.
+                    host=settings.MARIADB_HOST,
                     port=settings.MARIADB_PORT,
                     user=settings.MARIADB_USER,
                     password=settings.MARIADB_PASSWORD,

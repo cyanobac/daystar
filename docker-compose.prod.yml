@@ -1,0 +1,29 @@
+# Production overrides (Hetzner VM groundwork; TLS/domain deferred).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Uses built images (no source bind-mounts), restart policies, and persistent
+# volumes for backend data. The `workouts`/`stresscharts` inputs are bind-mounted
+# from the VM filesystem (drop the exported Apple/stress files there).
+services:
+  api:
+    restart: unless-stopped
+    volumes:
+      - assemblies:/app/assemblies
+      - bundles:/app/bundles
+      - backups:/app/backups
+      - ./backend/workouts:/app/workouts
+      - ./backend/stresscharts:/app/stresscharts
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+
+volumes:
+  assemblies:
+  bundles:
+  backups:

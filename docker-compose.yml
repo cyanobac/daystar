@@ -1,10 +1,20 @@
+# Base stack: the db + api services shared by dev and prod.
+#
+#   docker compose up            -> dev (this file + docker-compose.override.yml,
+#                                   auto-loaded: bind mounts, --reload, Vite HMR web)
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#                                -> production (nginx web, restart policies)
+#
+# The `web` service is defined per-environment in the override files because it
+# differs fundamentally: a Vite dev server (HMR) in dev, an nginx static build
+# in prod. The api container reaches the DB over the compose network at
+# dev-db:3306 (MARIADB_HOST/PORT below override the .env values, which target the
+# host-mapped 127.0.0.1:3307 used by host-side CLIs).
 services:
   dev-db:
     image: mariadb:12.2
     container_name: mariadb_daystar
     restart: always
-    ports:
-      - "3307:3306"
     environment:
       MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
       MARIADB_USER: ${MARIADB_USER}
@@ -12,6 +22,15 @@ services:
       MARIADB_DATABASE: ${MARIADB_DATABASE}
     volumes:
       - mariadb_data:/var/lib/mysql
+
+  api:
+    build: ./backend
+    env_file: .env
+    environment:
+      MARIADB_HOST: dev-db
+      MARIADB_PORT: 3306
+    depends_on:
+      - dev-db
 
 volumes:
   mariadb_data:
