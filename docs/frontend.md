@@ -131,8 +131,13 @@ stage code) and color is applied in the chart/components from the active theme.
   under the time labels naming each calendar day in the window (`Fri 2026-05-29`,
   or just `Fri` when the span is too narrow) — both derived from
   `viewmodel/circadian.ts:midnightMinutes` / `daySegments`. The lane
-  `LAYOUT` is tuned for the `CHART_HEIGHT` baseline and **scaled uniformly** to the
-  measured `height` so the chart fills the viewport while keeping its proportions.
+  `LAYOUT` is tuned for the `CHART_HEIGHT` baseline and **scaled** to the measured
+  `height` so the chart fills the viewport while keeping its proportions; the
+  whitespace (top/bottom margins + the three inter-grid gaps) scales too but is
+  **clamped to a minimum**, so the lane heights (not the gaps) absorb a shrinking
+  viewport and the bold lane name labels never collide with the lane above. Those
+  names (`HR`/`HRV`/`Sleep`/`Events`, via `chartShared.ts:axisNameStyle`) are a
+  point bigger than the tick labels and bold.
 - `buildZoomOption.ts` — the zoom `option`: the selected event's time window
   across only its relevant lanes, y-axes autoscaled to the event. Reuses the
   day-wide series builders (passed the window `anchor`) and just windows the

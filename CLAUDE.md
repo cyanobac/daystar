@@ -246,7 +246,9 @@ Structure (`frontend/src/`):
 - `chart/` — `echarts.ts` (tree-shaken `echarts/core` build: line/custom charts,
   grid/tooltip/axisPointer components, canvas renderer — register new chart
   features here), `buildDayOption.ts` (the day option; x-axis max =
-  `window.minutes`; lane `LAYOUT` scaled uniformly to a measured `height`),
+  `window.minutes`; lane `LAYOUT` scaled to a measured `height`, with the
+  inter-grid gaps + margins clamped to a minimum so the bold lane name labels
+  (`HR`/`HRV`/`Sleep`/`Events`) never collide as the viewport shrinks),
   `buildZoomOption.ts` (the zoom option; also height-parametric), `zoomLayout.ts`
   (pure, tested: `lanesForKind` + `computeLaneGrids`), `chartShared.ts`
   (axis/series factories + `axisRange`/`nearestValue`/`windowMinMax` shared by both
