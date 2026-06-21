@@ -78,6 +78,20 @@ export function xAxisFor(c: ChartChrome, o: XAxisOpts): XAXisComponentOption {
   }
 }
 
+/**
+ * Shared style for the grid/lane NAME labels (HR / HRV / Sleep / Events): a
+ * point bigger than the default (13 vs 12) and bold, so the lane labels read as
+ * pronounced headings rather than blending into the axis tick labels.
+ */
+export function axisNameStyle(c: ChartChrome) {
+  return {
+    align: 'right' as const,
+    color: c.axisText,
+    fontSize: 13,
+    fontWeight: 'bold' as const,
+  }
+}
+
 /** A themed value y-axis (HR / HRV) with a fixed [min,max]. */
 export function valueYAxis(
   c: ChartChrome,
@@ -89,7 +103,7 @@ export function valueYAxis(
     type: 'value',
     gridIndex,
     name,
-    nameTextStyle: { align: 'right', color: c.axisText },
+    nameTextStyle: axisNameStyle(c),
     axisLabel: { color: c.axisText },
     axisLine: { lineStyle: { color: c.panelBorder } },
     splitLine: { lineStyle: { color: c.ruler } },
@@ -104,7 +118,7 @@ export function stageYAxis(c: ChartChrome, gridIndex: number): YAXisComponentOpt
     type: 'value',
     gridIndex,
     name: 'Sleep',
-    nameTextStyle: { align: 'right', color: c.axisText },
+    nameTextStyle: axisNameStyle(c),
     axisLabel: { color: c.axisText, formatter: (v: number) => STAGE_LABELS[v] ?? '' },
     axisLine: { lineStyle: { color: c.panelBorder } },
     splitLine: { lineStyle: { color: c.ruler } },

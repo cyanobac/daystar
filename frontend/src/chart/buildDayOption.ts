@@ -21,6 +21,7 @@ import {
 import type { ViewWindow } from '../state/viewWindow'
 import { titleCase } from '../viewmodel/format'
 import {
+  axisNameStyle,
   axisRange,
   lineSeries,
   nearestValue,
@@ -73,21 +74,54 @@ export const ZOOM_CHART_HEIGHT = CHART_HEIGHT + 70
 
 type Lane = { top: number; height: number }
 
+// Baseline structural whitespace derived from LAYOUT (top→bottom): the top
+// margin, the three inter-grid gaps, and the bottom margin (which holds the
+// time-axis + day/date row). Lanes stack hypno → hr → hrv → events.
+const TOP_MARGIN = LAYOUT.hypno.top
+const GAP_HYPNO_HR = LAYOUT.hr.top - (LAYOUT.hypno.top + LAYOUT.hypno.height)
+const GAP_HR_HRV = LAYOUT.hrv.top - (LAYOUT.hr.top + LAYOUT.hr.height)
+const GAP_HRV_EVENTS = LAYOUT.events.top - (LAYOUT.hrv.top + LAYOUT.hrv.height)
+const BOTTOM_MARGIN = CHART_HEIGHT - (LAYOUT.events.top + LAYOUT.events.height)
+const BASE_LANE_HEIGHT =
+  LAYOUT.hypno.height + LAYOUT.hr.height + LAYOUT.hrv.height + LAYOUT.events.height
+
+// Floors so the bold grid name labels never collide with the lane above when the
+// viewport shrinks: keep a few pixels in every inter-grid gap (and enough bottom
+// margin for the time + day/date rows). The lane heights absorb the difference.
+const MIN_GAP = 20
+const MIN_TOP = 20
+const MIN_BOTTOM = 52
+
 /**
- * Scale the tuned LAYOUT lane offsets to fill `height`, preserving their
- * proportions (uniform vertical scale). Horizontal margins don't scale.
+ * Lay out the four lanes to fill `height`. Whitespace (top/bottom margins + the
+ * three inter-grid gaps) scales with the height but is clamped to a minimum, so
+ * the gaps can't shrink to where the lane name labels overlap the axis labels of
+ * the lane above; the remaining height is split across the lanes in their
+ * baseline proportions. At the baseline height this reproduces LAYOUT exactly.
  */
 function scaleLanes(height: number): Record<'hypno' | 'hr' | 'hrv' | 'events', Lane> {
   const s = height / CHART_HEIGHT
-  const lane = (g: Lane): Lane => ({
-    top: Math.round(g.top * s),
-    height: Math.round(g.height * s),
-  })
+  const top = Math.max(MIN_TOP, Math.round(TOP_MARGIN * s))
+  const gap1 = Math.max(MIN_GAP, Math.round(GAP_HYPNO_HR * s))
+  const gap2 = Math.max(MIN_GAP, Math.round(GAP_HR_HRV * s))
+  const gap3 = Math.max(MIN_GAP, Math.round(GAP_HRV_EVENTS * s))
+  const bottom = Math.max(MIN_BOTTOM, Math.round(BOTTOM_MARGIN * s))
+
+  const avail = Math.max(0, height - top - gap1 - gap2 - gap3 - bottom)
+  const hs = avail / BASE_LANE_HEIGHT
+  const hypnoH = Math.round(LAYOUT.hypno.height * hs)
+  const hrH = Math.round(LAYOUT.hr.height * hs)
+  const hrvH = Math.round(LAYOUT.hrv.height * hs)
+  const eventsH = Math.round(LAYOUT.events.height * hs)
+
+  const hrTop = top + hypnoH + gap1
+  const hrvTop = hrTop + hrH + gap2
+  const eventsTop = hrvTop + hrvH + gap3
   return {
-    hypno: lane(LAYOUT.hypno),
-    hr: lane(LAYOUT.hr),
-    hrv: lane(LAYOUT.hrv),
-    events: lane(LAYOUT.events),
+    hypno: { top, height: hypnoH },
+    hr: { top: hrTop, height: hrH },
+    hrv: { top: hrvTop, height: hrvH },
+    events: { top: eventsTop, height: eventsH },
   }
 }
 
@@ -121,7 +155,7 @@ export function buildDayOption(
     type: 'value' as const,
     gridIndex,
     name,
-    nameTextStyle: { align: 'right' as const, color: c.axisText },
+    nameTextStyle: axisNameStyle(c),
     min: 0,
     max: 1,
     axisLabel: { show: false },
