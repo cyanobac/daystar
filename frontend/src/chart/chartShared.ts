@@ -105,7 +105,10 @@ export function valueYAxis(
     name,
     nameTextStyle: axisNameStyle(c),
     axisLabel: { color: c.axisText },
-    axisLine: { lineStyle: { color: c.panelBorder } },
+    // onZero off so the axis (and its name) stays pinned to the grid's left edge.
+    // Without it, a zoom window that crosses the 04:00 boundary puts x=0 inside the
+    // range and ECharts slides the y-axis — and its name — onto that 04:00 line.
+    axisLine: { onZero: false, lineStyle: { color: c.panelBorder } },
     splitLine: { lineStyle: { color: c.ruler } },
     min: range[0],
     max: range[1],
@@ -120,7 +123,9 @@ export function stageYAxis(c: ChartChrome, gridIndex: number): YAXisComponentOpt
     name: 'Sleep',
     nameTextStyle: axisNameStyle(c),
     axisLabel: { color: c.axisText, formatter: (v: number) => STAGE_LABELS[v] ?? '' },
-    axisLine: { lineStyle: { color: c.panelBorder } },
+    // See valueYAxis: pin to the left edge so a boundary-crossing zoom window
+    // doesn't slide the axis/name onto the 04:00 (x=0) line.
+    axisLine: { onZero: false, lineStyle: { color: c.panelBorder } },
     splitLine: { lineStyle: { color: c.ruler } },
     min: 0,
     max: 5,
