@@ -11,7 +11,13 @@ import type { FoodMarker, TimelineEvent } from '../viewmodel/events'
 import type { EventDetail } from '../viewmodel/eventDetails'
 import { buildStressIntervals } from '../viewmodel/stress'
 import { buildHypnogram, STAGE_LABELS } from '../viewmodel/hypnogram'
-import { formatCircadianLabel } from '../viewmodel/circadian'
+import {
+  daySegments,
+  formatCircadianLabel,
+  formatDayLong,
+  formatDayShort,
+  midnightMinutes,
+} from '../viewmodel/circadian'
 import type { ViewWindow } from '../state/viewWindow'
 import { titleCase } from '../viewmodel/format'
 import {
@@ -60,7 +66,7 @@ const LAYOUT = {
  * (viewport-driven) container; we scale the LAYOUT uniformly to that container's
  * height, so this is the fallback when no measured height is available yet.
  */
-export const CHART_HEIGHT = LAYOUT.events.top + LAYOUT.events.height + 38
+export const CHART_HEIGHT = LAYOUT.events.top + LAYOUT.events.height + 56
 
 /** Zoom-view fallback height; the zoom builder also takes a measured height. */
 export const ZOOM_CHART_HEIGHT = CHART_HEIGHT + 70
@@ -240,6 +246,63 @@ export function buildDayOption(
       z: 0, // behind the line series
     }) as const
 
+  // Day Separators: a heavier vertical line at each midnight, full lane height,
+  // drawn on every grid so adjacent calendar days are visually split.
+  const separatorData = midnightMinutes(anchor, xMax).map((m) => ({ value: [m, m] }))
+  const renderDaySeparator = (
+    params: CustomSeriesRenderItemParams,
+    api: CustomSeriesRenderItemAPI,
+  ): CustomSeriesRenderItemReturn => {
+    const x = api.coord([api.value(0) as number, 0])[0]
+    const cs = params.coordSys as unknown as { y: number; height: number }
+    return {
+      type: 'rect',
+      shape: { x: x - 1, y: cs.y, width: 2, height: cs.height },
+      style: { fill: c.daySeparator },
+    } as unknown as CustomSeriesRenderItemReturn
+  }
+  const daySeparatorSeries = (xAxisIndex: number, yAxisIndex: number) =>
+    ({
+      type: 'custom' as const,
+      name: 'DaySeparator',
+      xAxisIndex,
+      yAxisIndex,
+      data: separatorData,
+      renderItem: renderDaySeparator,
+      silent: true,
+      z: 4, // above the line series so the divider reads clearly
+    }) as const
+
+  // Day/date labels: one per calendar-day span, centered under the time-axis
+  // labels (below the event bars). Long form when the span is wide enough.
+  const segments = daySegments(anchor, xMax)
+  const dayLabelData = segments.map((s) => ({ value: [s.startMin, s.endMin] }))
+  const renderDayLabel = (
+    params: CustomSeriesRenderItemParams,
+    api: CustomSeriesRenderItemAPI,
+  ): CustomSeriesRenderItemReturn => {
+    const seg = segments[params.dataIndex]
+    if (!seg) return { type: 'group', children: [] } as unknown as CustomSeriesRenderItemReturn
+    const x0 = api.coord([api.value(0) as number, 0])[0]
+    const x1 = api.coord([api.value(1) as number, 0])[0]
+    const cs = params.coordSys as unknown as { y: number; height: number }
+    const long = formatDayLong(seg.date)
+    // ~7px per char; show the long form only when it comfortably fits the span.
+    const text = x1 - x0 > long.length * 7 + 8 ? long : formatDayShort(seg.date)
+    return {
+      type: 'text',
+      style: {
+        text,
+        x: (x0 + x1) / 2,
+        y: cs.y + cs.height + 24,
+        textAlign: 'center',
+        textVerticalAlign: 'middle',
+        fill: c.axisText,
+        fontSize: 11,
+      },
+    } as unknown as CustomSeriesRenderItemReturn
+  }
+
   return {
     animation: false,
     grid: [lanes.hr, lanes.hrv, lanes.events, lanes.hypno].map((g) => ({
@@ -305,6 +368,22 @@ export function buildDayOption(
       stressSeries(0, 0),
       stressSeries(1, 1),
       stressSeries(3, 3),
+      // Day Separators on every grid.
+      daySeparatorSeries(0, 0),
+      daySeparatorSeries(1, 1),
+      daySeparatorSeries(2, 2),
+      daySeparatorSeries(3, 3),
+      // Day/date row under the time axis (events grid).
+      {
+        type: 'custom',
+        name: 'DayLabels',
+        xAxisIndex: 2,
+        yAxisIndex: 2,
+        data: dayLabelData,
+        renderItem: renderDayLabel,
+        silent: true,
+        z: 1,
+      },
       lineSeries({ name: 'Sleep', xAxisIndex: 3, yAxisIndex: 3, data: hypnoData, color: theme.event.sleep, step: 'end' }),
       lineSeries({ name: 'HR', xAxisIndex: 0, yAxisIndex: 0, data: hrData, color: c.hrLine }),
       lineSeries({ name: 'HRV', xAxisIndex: 1, yAxisIndex: 1, data: hrvData, color: c.hrvLine }),

@@ -1,10 +1,15 @@
-import type { EChartsOption } from 'echarts'
+import type {
+  CustomSeriesRenderItemAPI,
+  CustomSeriesRenderItemParams,
+  CustomSeriesRenderItemReturn,
+  EChartsOption,
+} from 'echarts'
 import type { BundleResponse } from '../api/client'
 import type { Theme } from '../theme/theme'
 import type { TimelineEvent } from '../viewmodel/events'
 import { buildMergedHr, buildMergedHrv, type LineData } from '../viewmodel/series'
 import { buildHypnogram, STAGE_LABELS } from '../viewmodel/hypnogram'
-import { toCircadianMinutes, formatCircadianLabel } from '../viewmodel/circadian'
+import { toCircadianMinutes, formatCircadianLabel, midnightMinutes } from '../viewmodel/circadian'
 import { ZOOM_CHART_HEIGHT } from './buildDayOption'
 import {
   axisRange,
@@ -88,6 +93,34 @@ export function buildZoomOption(
     }),
   )
 
+  // Day Separators for any midnight inside the zoomed window (e.g. a sleep that
+  // crosses midnight), one custom series per lane — mirrors the day view.
+  const separatorData = midnightMinutes(anchor, winEnd)
+    .filter((m) => m > winStart)
+    .map((m) => ({ value: [m, m] }))
+  const renderDaySeparator = (
+    params: CustomSeriesRenderItemParams,
+    api: CustomSeriesRenderItemAPI,
+  ): CustomSeriesRenderItemReturn => {
+    const x = api.coord([api.value(0) as number, 0])[0]
+    const cs = params.coordSys as unknown as { y: number; height: number }
+    return {
+      type: 'rect',
+      shape: { x: x - 1, y: cs.y, width: 2, height: cs.height },
+      style: { fill: c.daySeparator },
+    } as unknown as CustomSeriesRenderItemReturn
+  }
+  const separatorSeries = lanes.map((_, i) => ({
+    type: 'custom' as const,
+    name: 'DaySeparator',
+    xAxisIndex: i,
+    yAxisIndex: i,
+    data: separatorData,
+    renderItem: renderDaySeparator,
+    silent: true,
+    z: 4,
+  }))
+
   return {
     animation: false,
     grid,
@@ -117,6 +150,6 @@ export function buildZoomOption(
         return lines.join('<br/>')
       },
     },
-    series,
+    series: [...series, ...separatorSeries],
   }
 }
