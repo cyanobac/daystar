@@ -81,17 +81,20 @@ Each module has a `*.test.ts` beside it.
   the zoom window, and a `detail`. Work bars also carry the raw `source`
   `WorkSessionDTO` for click-to-edit. An **open work session** (null `end`) runs to
   the window's right edge with an "…" clock. Also `buildFoodMarkers(bundle, anchor,
-  windowMin)` → `FoodMarker`s: **one item per glyph** (each independently
-  clickable), meals (`F`) + coffee (`C`) greedily **grouped when within 15 min** —
-  a group's items share an `atMin` anchor, `slots`, and combined `detail`, laid out
+  windowMin)` → `FoodMarker`s and `buildNoteMarkers(bundle, anchor, windowMin)` →
+  `NoteMarker`s: **one item per glyph** (each independently clickable) — meals (`F`)
+  + coffee (`C`), and notes (`N`, at the note's timestamp), greedily **grouped when
+  within 15 min** of others of their own kind (via the shared `groupWithin` helper).
+  A group's items share an `atMin` anchor, `slots`, and combined `detail`, laid out
   side-by-side via `slot`. `isZoomableKind(kind)` gates click-to-zoom to
-  sleep/meditation/run/walk (work/food/coffee don't zoom — they open their entry
-  screen, see below).
+  sleep/meditation/run/walk (work/food/coffee/note don't zoom — they open their
+  entry screen, see below).
 - `eventDetails.ts` — `sleepDetail`/`sessionDetail`/`workoutDetail`/`workDetail`
   (open session → "…") → a `{title, rows}` listing only present fields, **durations
   as HH:MM** (plus distance/pace for workouts). `foodGroupDetail(members)` builds a
   food group's combined popover (one row per item incl. its `food.score`, titled
-  Food / Coffee / Food & Coffee).
+  Food / Coffee / Food & Coffee). `noteGroupDetail(notes)` builds a note group's
+  combined popover (one row per note: clock + "Type — text", titled Note / Notes).
 - `stress.ts` — `buildStressIntervals(bundle, anchor, windowMin)` → contiguous
   same-zone bands clamped to the window; `KNOWN_STRESS_ZONES`.
 - `combineBundles.ts` — `combineBundles(bundles, primary)` merges adjacent days'
@@ -110,12 +113,13 @@ stage code) and color is applied in the chart/components from the active theme.
   line/custom charts, grid/tooltip/axisPointer components, canvas renderer. Adding
   a chart feature means registering its module here. `DayTimeline` passes this
   instance to `echarts-for-react/lib/core`.
-- `buildDayOption.ts` — `buildDayOption(bundle, theme, events, markers, window,
-  height)` → one ECharts `option` with **four stacked grids** on a shared circadian
-  X-axis: hypnogram, HR, HRV (line lanes), and an events lane. The events lane has
-  a **thin top marker strip** (food/coffee `F`/`C` glyph chips, staggered
-  side-by-side per group) above the overlapping precedence-ordered "fat bars"
-  (drawn by the `Events` + `Markers` custom series). Detail tooltips are constrained
+- `buildDayOption.ts` — `buildDayOption(bundle, theme, events, markers, noteMarkers,
+  window, height)` → one ECharts `option` with **four stacked grids** on a shared
+  circadian X-axis: hypnogram, HR, HRV (line lanes), and an events lane. The events
+  lane has a **thin top marker strip** (food/coffee `F`/`C` + note `N` glyph chips,
+  each with its **left edge at its start time** and staggered to the right per group)
+  above the overlapping precedence-ordered "fat bars" (drawn by the `Events` +
+  `Markers` + `NoteMarkers` custom series). Detail tooltips are constrained
   to ~40ch (`extraCssText`) so long work/food text wraps taller, not wider. The
   X-axis max is `window.minutes` (1440 / 2160 / 2880) and `window.anchor` is
   threaded to the builders. Linked crosshair + unified tooltip over the data lanes;
@@ -225,11 +229,12 @@ settles, then invalidates the day index + bundles.
   header + chips hide
   so the chart grows. **Esc**, the **← Back** control, or **changing day** exit;
   arrow-key day nav is disabled while zoomed.
-- **Click to edit** — clicking a **Work bar**, a **Food/Coffee glyph**, or a
-  **Notes chip / popover row** opens the matching entry screen (Foods/Work/Notes)
-  **pre-loaded with that record** in edit mode (via each screen's `initialEdit`
-  prop, reusing its existing edit plumbing). The chart passes the clicked DTO up
-  through `onEditWork`/`onEditFood`; the Notes chip uses `onEditNote`.
+- **Click to edit** — clicking a **Work bar**, a **Food/Coffee glyph**, a **Note
+  glyph**, or a **Notes chip / popover row** opens the matching entry screen
+  (Foods/Work/Notes) **pre-loaded with that record** in edit mode (via each screen's
+  `initialEdit` prop, reusing its existing edit plumbing). The chart passes the
+  clicked DTO up through `onEditWork`/`onEditFood`/`onEditNote`; the Notes chip also
+  uses `onEditNote`.
 
 ## On-demand fetch / free-form navigation
 

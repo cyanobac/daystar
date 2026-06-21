@@ -3,13 +3,14 @@ import { useEffect, useMemo } from 'react'
 // Vite's dep optimizer so its default becomes the module object, not the class.
 import ReactEChartsCore from 'echarts-for-react/esm/core'
 import echarts from './echarts'
-import type { BundleResponse, FoodEventDTO, WorkSessionDTO } from '../api/client'
+import type { BundleResponse, FoodEventDTO, NoteDTO, WorkSessionDTO } from '../api/client'
 import type { ViewWindow } from '../state/viewWindow'
 import { useElementHeight } from '../hooks/useElementSize'
 import { useTheme } from '../theme/themeContext'
 import {
   buildTimelineEvents,
   buildFoodMarkers,
+  buildNoteMarkers,
   isZoomableKind,
   type TimelineEvent,
 } from '../viewmodel/events'
@@ -28,6 +29,8 @@ interface DayTimelineProps {
   onEditWork: (session: WorkSessionDTO) => void
   /** Click a Food/Coffee glyph → edit that food event. */
   onEditFood: (food: FoodEventDTO) => void
+  /** Click a Note glyph → edit that note. */
+  onEditNote: (note: NoteDTO) => void
 }
 
 /** The day timeline chart, with click-to-zoom into a single event. */
@@ -39,6 +42,7 @@ export function DayTimeline({
   onExit,
   onEditWork,
   onEditFood,
+  onEditNote,
 }: DayTimelineProps) {
   const { theme } = useTheme()
   // The chart fills its flex container; measure it and scale the lanes to fit.
@@ -51,6 +55,10 @@ export function DayTimeline({
   )
   const markers = useMemo(
     () => buildFoodMarkers(bundle, viewWindow.anchor, viewWindow.minutes),
+    [bundle, viewWindow],
+  )
+  const noteMarkers = useMemo(
+    () => buildNoteMarkers(bundle, viewWindow.anchor, viewWindow.minutes),
     [bundle, viewWindow],
   )
 
@@ -68,8 +76,8 @@ export function DayTimeline({
     () =>
       selected
         ? buildZoomOption(bundle, selected, theme, viewWindow.anchor, chartHeight)
-        : buildDayOption(bundle, theme, events, markers, viewWindow, chartHeight),
-    [bundle, selected, theme, events, markers, viewWindow, chartHeight],
+        : buildDayOption(bundle, theme, events, markers, noteMarkers, viewWindow, chartHeight),
+    [bundle, selected, theme, events, markers, noteMarkers, viewWindow, chartHeight],
   )
 
   const onEvents = useMemo(
@@ -86,10 +94,14 @@ export function DayTimeline({
           // A Food/Coffee glyph opens its editor.
           const m = markers[params.dataIndex]
           if (m) onEditFood(m.event)
+        } else if (params.seriesName === 'NoteMarkers' && params.dataIndex != null) {
+          // A Note glyph opens its editor.
+          const m = noteMarkers[params.dataIndex]
+          if (m) onEditNote(m.note)
         }
       },
     }),
-    [selected, onSelect, onEditWork, onEditFood, events, markers],
+    [selected, onSelect, onEditWork, onEditFood, onEditNote, events, markers, noteMarkers],
   )
 
   return (

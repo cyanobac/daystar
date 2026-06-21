@@ -1,4 +1,4 @@
-import type { BundleResponse, FoodEventDTO, WorkSessionDTO } from '../api/client'
+import type { BundleResponse, FoodEventDTO, NoteDTO, WorkSessionDTO } from '../api/client'
 import { toCircadianMinutes } from './circadian'
 import {
   sleepDetail,
@@ -6,6 +6,7 @@ import {
   workoutDetail,
   workDetail,
   foodGroupDetail,
+  noteGroupDetail,
   type EventDetail,
 } from './eventDetails'
 
@@ -171,10 +172,13 @@ export function buildTimelineEvents(
   return events
 }
 
-// --- Food/Coffee point markers ------------------------------------------------
+// --- Point-marker glyphs (food/coffee/note) -----------------------------------
 
-/** Foods/coffee within this many minutes of each other merge into one marker. */
+/** Markers within this many minutes of each other merge into one group. */
 const MARKER_MERGE_MIN = 15
+
+/** Glyph drawn for a note point marker (notes aren't an EventKind). */
+const NOTE_GLYPH = 'N'
 
 /**
  * One food/coffee glyph on the events lane. Items logged within MARKER_MERGE_MIN
@@ -193,6 +197,39 @@ export interface FoodMarker {
   detail: EventDetail // the group's combined popover (shared by all members)
 }
 
+/**
+ * One note glyph on the events lane's marker strip — the same shape as a
+ * FoodMarker but carrying a NoteDTO (for click-to-edit). Notes logged within
+ * MARKER_MERGE_MIN group + stagger among themselves with a combined popover.
+ */
+export interface NoteMarker {
+  atMin: number
+  slot: number
+  slots: number
+  glyph: string
+  note: NoteDTO // for click-to-edit
+  detail: EventDetail // the group's combined popover (shared by all members)
+}
+
+/**
+ * Greedily group time-bucketed points whose `min` falls within `mergeMin` of the
+ * group's first member. Input is sorted in place; groups come back in time order.
+ */
+function groupWithin<T extends { min: number }>(raw: T[], mergeMin: number): T[][] {
+  raw.sort((a, b) => a.min - b.min)
+  const groups: T[][] = []
+  let group: T[] = []
+  for (const r of raw) {
+    if (group.length > 0 && r.min - group[0].min > mergeMin) {
+      groups.push(group)
+      group = []
+    }
+    group.push(r)
+  }
+  if (group.length > 0) groups.push(group)
+  return groups
+}
+
 interface RawFood {
   kind: 'food' | 'coffee'
   event: FoodEventDTO
@@ -201,9 +238,9 @@ interface RawFood {
 
 /**
  * Build food/coffee markers from the bundle's meals + coffee. Events are bucketed
- * onto the circadian X-axis, dropped if outside the window, sorted, then greedily
- * grouped when within MARKER_MERGE_MIN of the group's first member. Each group
- * emits one FoodMarker per member (shared anchor/slots/detail, incrementing slot).
+ * onto the circadian X-axis, dropped if outside the window, then greedily grouped
+ * when within MARKER_MERGE_MIN of the group's first member. Each group emits one
+ * FoodMarker per member (shared anchor/slots/detail, incrementing slot).
  */
 export function buildFoodMarkers(
   bundle: BundleResponse,
@@ -221,12 +258,9 @@ export function buildFoodMarkers(
   }
   collect(bundle.meals, 'food')
   collect(bundle.coffee, 'coffee')
-  raw.sort((a, b) => a.min - b.min)
 
   const markers: FoodMarker[] = []
-  let group: RawFood[] = []
-  const flush = () => {
-    if (group.length === 0) return
+  for (const group of groupWithin(raw, MARKER_MERGE_MIN)) {
     const atMin = group[0].min
     const slots = group.length
     const detail = foodGroupDetail(group.map((r) => ({ kind: r.kind, event: r.event })))
@@ -241,12 +275,42 @@ export function buildFoodMarkers(
         detail,
       })
     })
-    group = []
   }
-  for (const r of raw) {
-    if (group.length > 0 && r.min - group[0].min > MARKER_MERGE_MIN) flush()
-    group.push(r)
+  return markers
+}
+
+interface RawNote {
+  note: NoteDTO
+  min: number
+}
+
+/**
+ * Build note markers from the bundle's notes, bucketed onto the circadian X-axis
+ * at each note's timestamp (dropped if outside the window) and grouped/staggered
+ * like food markers. Each group emits one NoteMarker per member with a shared
+ * combined popover.
+ */
+export function buildNoteMarkers(
+  bundle: BundleResponse,
+  anchor: Date,
+  windowMin: number,
+): NoteMarker[] {
+  const raw: RawNote[] = []
+  for (const n of bundle.notes ?? []) {
+    if (!n.timestamp) continue
+    const min = toCircadianMinutes(n.timestamp, anchor)
+    if (min < 0 || min > windowMin) continue
+    raw.push({ note: n, min })
   }
-  flush()
+
+  const markers: NoteMarker[] = []
+  for (const group of groupWithin(raw, MARKER_MERGE_MIN)) {
+    const atMin = group[0].min
+    const slots = group.length
+    const detail = noteGroupDetail(group.map((r) => r.note))
+    group.forEach((r, slot) => {
+      markers.push({ atMin, slot, slots, glyph: NOTE_GLYPH, note: r.note, detail })
+    })
+  }
   return markers
 }
