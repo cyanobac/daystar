@@ -290,6 +290,12 @@ HMR). Edit a `.py` or `.tsx` and it reloads — no rebuild. The api container re
 the DB at **`dev-db:3306`** over the compose network (set via `MARIADB_HOST`); your
 host-side venv CLIs keep using `127.0.0.1:3307` unchanged.
 
+The first time this docker command is run, the database schema must be applied: 
+
+```bash
+docker compose exec api daystar-apply-schema
+```
+
 For a **production-shaped** stack — nginx serving the built SPA and reverse-proxying
 `/api/*` to the API (single origin, no CORS) — use the deploy override:
 

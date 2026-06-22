@@ -12,6 +12,7 @@ services:
     # Bind-mount the source over the editable install so .py edits reload live.
     volumes:
       - ./backend:/app
+      - ./database:/database
     environment:
       DEBUG: "true"
     command:
